@@ -1,0 +1,45 @@
+LOGIANDES S.A.
+POLÍTICA DE DESPACHO Y USO DE LA FLOTA
+(Documento ficticio para fines de evaluación del semillero.)
+
+1. OBJETIVO
+Definir cómo se planifica el despacho diario de productos lácteos desde la planta hacia los mercados de Quito.
+
+2. UBICACIÓN DE LA PLANTA
+La planta de LogiAndes S.A. está junto al Mercado Quito Sur (administración zonal Eloy Alfaro). Todos los viajes empiezan y terminan en la planta.
+
+3. FLOTA DISPONIBLE
+- Camión LA-01: mediano, 200 cajas, placa PBA-1234.
+- Camión LA-02: mediano, 200 cajas, placa PBC-5671.
+- Camión LA-03: liviano, 120 cajas, placa PBD-9088.
+Cada camión puede hacer varios viajes en el día, siempre que regrese a la planta para recargar.
+
+4. UNIDAD DE CARGA
+Todos los pedidos se expresan en cajas. Una caja pesa 12 kg. Un pedido no puede dividirse entre dos camiones salvo que supere la capacidad del camión más grande (200 cajas).
+
+5. CADENA DE FRÍO
+Los productos no pueden permanecer más de 4 horas fuera de la cámara de frío. Por eso ningún viaje puede durar más de 4 horas desde que el camión sale de la planta hasta que entrega la última caja.
+
+6. TIEMPOS DE DESCARGA
+El tiempo de descarga en cada mercado es de 15 minutos fijos más 1 minuto por cada 10 cajas entregadas. Ejemplo: entregar 80 cajas toma 15 + 8 = 23 minutos.
+
+7. COSTOS DE OPERACIÓN
+- Costo por kilómetro recorrido: USD 0,85 (combustible, llantas y mantenimiento).
+- Costo por hora de conductor: USD 6,50.
+- Costo fijo por viaje (carga en planta y control de calidad): USD 12,00.
+El costo de una ruta es la suma de los tres componentes.
+
+8. JORNADA DEL CONDUCTOR
+La jornada máxima es de 8 horas, incluyendo descargas. Si la ruta planificada supera 8 horas, debe repartirse entre dos camiones.
+
+9. PRIORIDAD DE ENTREGA
+Cuando no es posible atender todos los pedidos en el día, se prioriza en este orden:
+1) mercados con pedido marcado como urgente;
+2) mercados de la Zona A, por sus horarios restringidos;
+3) el resto, de mayor a menor cantidad de cajas.
+
+10. DATOS OBLIGATORIOS PARA REGISTRAR UN DESPACHO
+Para registrar un despacho se requiere: fecha, camión asignado, nombre del conductor, lista de mercados en orden de visita, cajas por mercado, kilómetros totales, duración estimada y costo estimado. Si falta cualquiera de estos datos, el despacho no puede registrarse.
+
+11. NOTAS DE PEDIDO
+Los mercados envían sus pedidos en una nota de pedido (impresa o manuscrita) con: nombre del mercado, nombre del comerciante, producto, número de cajas y si el pedido es urgente. Una nota sin número de cajas o sin nombre del mercado no se acepta.

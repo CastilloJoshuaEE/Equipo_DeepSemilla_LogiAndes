@@ -1,0 +1,13 @@
+langchain>=1.0.0
+langchain-google-genai>=4.0.0
+langchain-chroma>=1.0.0
+chromadb>=1.0.0
+langgraph>=1.0.0
+osmnx>=2.0.0
+networkx>=3.4
+folium>=0.19.0
+streamlit>=1.40.0
+python-dotenv>=1.0.1
+pillow>=10.0.0
+pandas>=2.2.0
+pytest>=8.0.0

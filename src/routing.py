@@ -1,0 +1,400 @@
+from itertools import permutations
+from datetime import datetime, timedelta
+from pathlib import Path
+import json
+import networkx as nx
+import osmnx as ox
+import folium
+from langchain_core.tools import tool
+from .config import GRAPH_FILE, OUTPUT_DIR, PLANT, VEHICLES
+
+ZONE_A = {"central", "san roque", "san francisco", "santa clara", "arenas"}
+ZONE_B = {"iñaquito", "la floresta", "américa", "vicentina"}
+ZONE_SPEED = {"A": 12.0, "B": 20.0, "C": 35.0}
+FIXED_COST = 12.0
+COST_KM = 0.85
+COST_HOUR = 6.50
+MAX_TRIP_HOURS = 4.0
+MAX_SHIFT_HOURS = 8.0
+
+_GRAPH = None
+def load_graph():
+    global _GRAPH
+    if _GRAPH is None:
+        if not GRAPH_FILE.exists():
+            raise FileNotFoundError(f"No existe el grafo vial: {GRAPH_FILE}")
+        _GRAPH = ox.load_graphml(GRAPH_FILE)
+    return _GRAPH
+
+def zone_for(name):
+    n = name.strip().lower()
+    if n in ZONE_A: return "A"
+    if n in ZONE_B: return "B"
+    return "C"
+
+def nearest_node(G, lat, lon):
+    return ox.distance.nearest_nodes(G, X=float(lon), Y=float(lat))
+
+def distance_matrix(G, stops):
+    """Dijkstra sobre longitudes reales del grafo; devuelve km y caminos."""
+    all_stops = [PLANT] + stops
+    nodes = [nearest_node(G, p["lat"], p["lon"]) for p in all_stops]
+    matrix, paths = {}, {}
+    for i, source in enumerate(nodes):
+        lengths, node_paths = nx.single_source_dijkstra(
+            G, source, weight="length")
+        for j, target in enumerate(nodes):
+            if target not in lengths:
+                raise ValueError(f"No existe conexión vial entre {all_stops[i]['mercado']} y {all_stops[j]['mercado']}.")
+            matrix[i, j] = lengths[target] / 1000.0
+            paths[i, j] = node_paths[target]
+    return matrix, paths, all_stops
+
+def estimate_leg_minutes(km, from_place, to_place, departure):
+    # Velocidad de planificación basada en la zona de destino; aproxima el
+    # tiempo de circulación sin afirmar velocidades reales en cada arista.
+    zone = zone_for(to_place["mercado"])
+    speed = ZONE_SPEED[zone]
+    if zone == "B" and ((7 <= departure.hour < 9) or
+                        (17 <= departure.hour < 19)):
+        speed = 12.0
+    return km / speed * 60.0
+
+def unload_minutes(boxes):
+    return 15.0 + boxes / 10.0
+
+def arrival_allowed(place, arrival, vehicle, boxes):
+    zone = zone_for(place["mercado"])
+    hour = arrival.hour + arrival.minute / 60
+    end_time = arrival + timedelta(minutes=unload_minutes(boxes))
+    end_hour = end_time.hour + end_time.minute / 60
+    if zone == "A":
+        allowed = ((5 <= hour and end_hour <= 9) or
+                   (20 <= hour and end_hour <= 22))
+        if vehicle == "LA-03" and boxes <= 40 and 14 <= hour and end_hour <= 16:
+            allowed = True
+    elif zone == "B":
+        allowed = not ((hour < 9 and end_hour > 7) or
+                       (hour < 19 and end_hour > 17))
+    else:
+        allowed = True
+
+    v = VEHICLES[vehicle]
+    weekday = arrival.weekday()
+    restricted = {0: {"1","2"}, 1: {"3","4"}, 2: {"5","6"},
+                  3: {"7","8"}, 4: {"9","0"}}
+    if zone in {"A", "B"} and weekday <= 4 and v["placa"][-1] in restricted[weekday]:
+        if (hour < 9.5 and end_hour > 6) or (hour < 20 and end_hour > 16):
+            allowed = False
+    return allowed
+
+def route_metrics(order, boxes_by_name, matrix, all_stops, departure, vehicle):
+    # Dijkstra entrega distancias de red; los tiempos incluyen circulación,
+    # esperas por ventanas de descarga y descarga fija por mercado.
+    current = 0
+    km_total = drive_min = unload_min = waiting_min = 0.0
+    clock = departure
+    arrivals = []
+    for idx in order:
+        destination = all_stops[idx]
+        km = matrix[current, idx]
+        km_total += km
+        drive = estimate_leg_minutes(km, all_stops[current], destination, clock)
+        drive_min += drive
+        clock += timedelta(minutes=drive)
+
+        # Espera fuera de la zona hasta que se abra una ventana permitida.
+        wait = 0
+        qty = boxes_by_name[destination["mercado"]]
+        while not arrival_allowed(destination, clock, vehicle, qty) and wait < 24*60:
+            clock += timedelta(minutes=1)
+            wait += 1
+        waiting_min += wait
+        arrivals.append({"mercado": destination["mercado"],
+                         "llegada": clock, "zona": zone_for(destination["mercado"]),
+                         "espera_min": wait})
+        unload = unload_minutes(qty)
+        unload_min += unload
+        clock += timedelta(minutes=unload)
+        current = idx
+
+    km = matrix[current, 0]
+    km_total += km
+    drive = estimate_leg_minutes(km, all_stops[current], all_stops[0], clock)
+    drive_min += drive
+    clock += timedelta(minutes=drive)
+    return {"km": km_total, "drive_min": drive_min,
+            "unload_min": unload_min, "waiting_min": waiting_min,
+            "duration_min": drive_min + unload_min + waiting_min,
+            "finish": clock, "arrivals": arrivals}
+
+def nearest_neighbor_order(indices, matrix):
+    remaining = set(indices)
+    order, current = [], 0
+    while remaining:
+        nxt = min(remaining, key=lambda j: matrix[current, j])
+        order.append(nxt)
+        remaining.remove(nxt)
+        current = nxt
+    return order
+
+def two_opt(order, matrix):
+    best = order[:]
+    def length(seq):
+        chain = [0] + seq + [0]
+        return sum(matrix[chain[i], chain[i+1]] for i in range(len(chain)-1))
+    improved = True
+    while improved:
+        improved = False
+        for i in range(len(best)-1):
+            for j in range(i+1, len(best)):
+                candidate = best[:i] + list(reversed(best[i:j+1])) + best[j+1:]
+                if length(candidate) + 1e-9 < length(best):
+                    best, improved = candidate, True
+    return best
+
+def exact_order(indices, matrix):
+    """Óptimo exacto de orden para un viaje mediante permutaciones."""
+    best_order, best_cost = None, float("inf")
+    for candidate in permutations(indices):
+        chain = (0,) + candidate + (0,)
+        cost = sum(matrix[chain[i], chain[i+1]] for i in range(len(chain)-1))
+        if cost < best_cost:
+            best_order, best_cost = list(candidate), cost
+    return best_order, best_cost
+
+def assign_trips(stops, capacity):
+    # Prioridad definida por política: urgente, Zona A, y demanda descendente.
+    ordered = sorted(stops, key=lambda p: (
+        not bool(p.get("urgente", False)),
+        zone_for(p["mercado"]) != "A",
+        -int(p["cajas"])))
+    trips, current, used = [], [], 0
+    for p in ordered:
+        qty = int(p["cajas"])
+        if qty > capacity:
+            raise ValueError(f"El pedido de {p['mercado']} ({qty} cajas) supera la capacidad por viaje ({capacity}). No se divide el pedido.")
+        if current and used + qty > capacity:
+            trips.append(current)
+            current, used = [], 0
+        current.append(p)
+        used += qty
+    if current: trips.append(current)
+    return trips
+
+def validate_route_input(stops, vehicle, departure):
+    errors = []
+    if vehicle not in VEHICLES: errors.append("camión no reconocido")
+    if not stops: errors.append("lista de mercados vacía")
+    seen = set()
+    for p in stops:
+        if not p.get("mercado"): errors.append("falta el nombre de un mercado"); continue
+        if p["mercado"].strip().lower() in seen:
+            errors.append(f"mercado repetido: {p['mercado']}")
+        seen.add(p["mercado"].strip().lower())
+        if not p.get("lat") or not p.get("lon"): errors.append(f"faltan coordenadas de {p['mercado']}")
+        if int(p.get("cajas", 0)) <= 0: errors.append(f"cantidad inválida para {p['mercado']}")
+    if errors: raise ValueError("No se puede calcular la ruta: " + "; ".join(errors))
+    return VEHICLES[vehicle]
+
+def check_restrictions(vehicle, departure, stops):
+    v = VEHICLES[vehicle]
+    warnings = []
+    weekday = departure.weekday()
+    plate_end = v["placa"][-1]
+    restricted = {0: {"1","2"}, 1: {"3","4"}, 2: {"5","6"},
+                   3: {"7","8"}, 4: {"9","0"}}
+    if weekday <= 4 and plate_end in restricted[weekday] and (
+        (6 <= departure.hour + departure.minute/60 < 9.5) or
+        (16 <= departure.hour + departure.minute/60 < 20)):
+        if any(zone_for(p["mercado"]) in {"A","B"} for p in stops):
+            warnings.append(f"Restricción de placa: {vehicle} ({v['placa']}) no puede circular en zonas A/B a esa hora.")
+    return warnings
+
+def make_map(trips, route_details, filename="mapa_despacho.html"):
+    """Genera un mapa sin teselas externas.
+
+    El fondo se dibuja con la red vial del GraphML que ya acompaña al proyecto.
+    Así, el HTML no solicita mosaicos al servidor público de OpenStreetMap y
+    evita el error HTTP 403 por uso de sus servidores de teselas.
+    """
+    OUTPUT_DIR.mkdir(exist_ok=True, parents=True)
+    G = load_graph()
+
+    # Reunir coordenadas de la planta, las paradas y el recorrido calculado.
+    all_lat = [float(PLANT["lat"])]
+    all_lon = [float(PLANT["lon"])]
+    for detail in route_details:
+        for node in detail["node_path"]:
+            all_lat.append(float(G.nodes[node]["y"]))
+            all_lon.append(float(G.nodes[node]["x"]))
+        for place in detail["ordered_stops"]:
+            all_lat.append(float(place["lat"]))
+            all_lon.append(float(place["lon"]))
+
+    # Margen alrededor del recorrido para mostrar calles cercanas.
+    lat_span = max(all_lat) - min(all_lat) if all_lat else 0
+    lon_span = max(all_lon) - min(all_lon) if all_lon else 0
+    pad_lat = max(0.004, lat_span * 0.08)
+    pad_lon = max(0.004, lon_span * 0.08)
+    min_lat, max_lat = min(all_lat) - pad_lat, max(all_lat) + pad_lat
+    min_lon, max_lon = min(all_lon) - pad_lon, max(all_lon) + pad_lon
+
+    # Mapa sin tiles: el fondo cartográfico se construye con el grafo local.
+    center = [(min_lat + max_lat) / 2, (min_lon + max_lon) / 2]
+    m = folium.Map(location=center, zoom_start=13, tiles=None,
+                   control_scale=True, prefer_canvas=True)
+
+    # Seleccionar nodos del grafo dentro del área de los despachos.
+    nodes_in_view = {
+        node for node, data in G.nodes(data=True)
+        if min_lat <= float(data.get("y", 999)) <= max_lat
+        and min_lon <= float(data.get("x", 999)) <= max_lon
+    }
+
+    # Dibujar las calles locales como una sola capa GeoJSON. Se omiten aristas
+    # duplicadas del grafo dirigido para reducir el tamaño del HTML.
+    road_features = []
+    seen_edges = set()
+    for u, v, data in G.edges(data=True):
+        if u not in nodes_in_view or v not in nodes_in_view:
+            continue
+        edge_key = (min(u, v), max(u, v))
+        if edge_key in seen_edges:
+            continue
+        seen_edges.add(edge_key)
+
+        geometry = data.get("geometry")
+        if geometry is not None and hasattr(geometry, "coords"):
+            coordinates = [[float(x), float(y)] for x, y in geometry.coords]
+        else:
+            coordinates = [
+                [float(G.nodes[u]["x"]), float(G.nodes[u]["y"])],
+                [float(G.nodes[v]["x"]), float(G.nodes[v]["y"])],
+            ]
+        if len(coordinates) >= 2:
+            road_features.append({
+                "type": "Feature",
+                "properties": {"tipo": "calle"},
+                "geometry": {"type": "LineString", "coordinates": coordinates},
+            })
+
+    if road_features:
+        folium.GeoJson(
+            {"type": "FeatureCollection", "features": road_features},
+            name="Calles del grafo local",
+            style_function=lambda feature: {
+                "color": "#aab4be", "weight": 1.2, "opacity": 0.75
+            },
+            control=True,
+        ).add_to(m)
+
+    folium.Marker([PLANT["lat"], PLANT["lon"]],
+        tooltip="Planta LogiAndes", popup="Inicio y fin de los viajes",
+        icon=folium.Icon(color="black", icon="industry", prefix="fa")).add_to(m)
+
+    palette = ["blue", "green", "purple", "orange", "red"]
+    for t_index, (trip, detail) in enumerate(zip(trips, route_details)):
+        color = palette[t_index % len(palette)]
+        coords = [(float(G.nodes[node]["y"]), float(G.nodes[node]["x"]))
+                  for node in detail["node_path"]]
+        folium.PolyLine(coords, color=color, weight=5, opacity=0.9,
+                        tooltip=f"Viaje {t_index+1}").add_to(m)
+        for pos, place in enumerate(detail["ordered_stops"], start=1):
+            folium.Marker([place["lat"], place["lon"]],
+                tooltip=f"Viaje {t_index+1} – Parada {pos}: {place['mercado']}",
+                popup=f"{place['mercado']}<br>Cajas: {place['cajas']}",
+                icon=folium.DivIcon(html=(
+                    f'<div style="background:{color};color:white;border-radius:50%;'
+                    f'width:26px;height:26px;text-align:center;font-weight:bold;'
+                    f'line-height:26px">{pos}</div>'))).add_to(m)
+
+    # Atribución visible: el trazado de calles procede de OpenStreetMap y se
+    # representa desde el GraphML local, no desde su servidor de teselas.
+    attribution = folium.Element(
+        '<div style="position:fixed;bottom:8px;left:8px;z-index:9999;'
+        'background:rgba(255,255,255,.92);padding:4px 7px;border:1px solid #bbb;'
+        'font-size:11px">Calles: '
+        '<a href="https://www.openstreetmap.org/copyright" target="_blank">'
+        '© OpenStreetMap contributors</a> · Grafo local del proyecto</div>'
+    )
+    m.get_root().html.add_child(attribution)
+    folium.LayerControl(collapsed=False).add_to(m)
+    m.fit_bounds([[min_lat, min_lon], [max_lat, max_lon]])
+
+    path = OUTPUT_DIR / filename
+    m.save(str(path))
+    return str(path)
+
+def calculate_dispatch(stops, vehicle, departure_text, exact_compare=True):
+    v = validate_route_input(stops, vehicle, departure_text)
+    departure = datetime.strptime(departure_text, "%Y-%m-%d %H:%M")
+    warnings = check_restrictions(vehicle, departure, stops)
+    trips = assign_trips(stops, v["capacidad"])
+    G = load_graph()
+    route_details, summaries = [], []
+    total_km = total_min = total_cost = 0.0
+    current_departure = departure
+    for t_idx, trip in enumerate(trips, start=1):
+        matrix, paths, all_stops = distance_matrix(G, trip)
+        indices = list(range(1, len(all_stops)))
+        # La prioridad urgente también influye en la construcción de la ruta.
+        urgent_indices = [i for i in indices if all_stops[i].get("urgente")]
+        normal_indices = [i for i in indices if i not in urgent_indices]
+        seed = urgent_indices + nearest_neighbor_order(normal_indices, matrix)
+        heuristic = two_opt(seed, matrix)
+        boxes = {p["mercado"]: int(p["cajas"]) for p in trip}
+        metrics = route_metrics(heuristic, boxes, matrix, all_stops, current_departure, vehicle)
+        if metrics["duration_min"] > MAX_TRIP_HOURS * 60:
+            warnings.append(f"El viaje {t_idx} supera el límite de cadena de frío de 4 horas.")
+        if exact_compare and len(indices) <= 8:
+            optimum, optimum_km = exact_order(indices, matrix)
+            heuristic_km = sum(matrix[a,b] for a,b in zip([0]+heuristic, heuristic+[0]))
+            comparison = {"heuristic_km": round(heuristic_km, 2),
+                          "exact_km": round(optimum_km, 2),
+                          "gap_percent": round((heuristic_km-optimum_km)/optimum_km*100, 2) if optimum_km else 0}
+        else:
+            comparison = None
+        ordered_stops = [all_stops[i] for i in heuristic]
+        # Recorrido completo de nodos para dibujar la polilínea.
+        full_path = []
+        chain = [0] + heuristic + [0]
+        for a,b in zip(chain, chain[1:]):
+            segment = paths[a,b]
+            full_path.extend(segment if not full_path else segment[1:])
+        duration_h = metrics["duration_min"] / 60.0
+        cost = metrics["km"] * COST_KM + duration_h * COST_HOUR + FIXED_COST
+        total_km += metrics["km"]; total_min += metrics["duration_min"]; total_cost += cost
+        detail = {"ordered_stops": ordered_stops, "node_path": full_path}
+        route_details.append(detail)
+        summaries.append({
+            "viaje": t_idx, "mercados": [{"mercado": p["mercado"], "cajas": p["cajas"]} for p in ordered_stops],
+            "cajas_totales": sum(boxes.values()), "capacidad": v["capacidad"],
+            "km": round(metrics["km"], 2), "minutos": round(metrics["duration_min"], 1),
+            "espera_minutos": round(metrics["waiting_min"], 1),
+            "costo_usd": round(cost, 2), "comparacion": comparison,
+            "inicio": current_departure.strftime("%H:%M"), "fin_estimado": metrics["finish"].strftime("%H:%M"),
+            "llegadas_estimadas": [{"mercado": a["mercado"], "hora": a["llegada"].strftime("%H:%M"), "espera_minutos": a["espera_min"]} for a in metrics["arrivals"]]
+        })
+        # La política no especifica duración de recarga; se asume cero minutos
+        # para poder encadenar viajes, y se documenta como limitación.
+        current_departure = metrics["finish"]
+    if total_min > MAX_SHIFT_HOURS * 60:
+        warnings.append("La duración acumulada supera la jornada máxima de 8 horas.")
+    map_path = make_map(trips, route_details)
+    return {"camion": vehicle, "placa": v["placa"], "capacidad_por_viaje": v["capacidad"],
+        "demanda_total": sum(int(p["cajas"]) for p in stops), "numero_viajes": len(trips),
+        "viajes": summaries, "total_km": round(total_km,2),
+        "total_minutos": round(total_min,1), "costo_total_usd": round(total_cost,2),
+        "advertencias": warnings, "mapa_html": map_path}
+
+@tool
+def calcular_ruta_despacho(paradas: list[dict], camion: str, fecha_hora_salida: str) -> str:
+    """Calcula un despacho CVRP sobre el grafo real de Quito. paradas debe contener
+    mercado, lat, lon, cajas y urgente. fecha_hora_salida: YYYY-MM-DD HH:MM.
+    No inventa coordenadas: deben provenir del agente de lugares."""
+    try:
+        result = calculate_dispatch(paradas, camion, fecha_hora_salida)
+        return json.dumps(result, ensure_ascii=False, indent=2)
+    except Exception as exc:
+        return f"ERROR DE VALIDACIÓN/RUTA: {exc}"

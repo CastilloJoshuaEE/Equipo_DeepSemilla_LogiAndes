@@ -1,0 +1,51 @@
+LOGIANDES S.A.
+REGLAMENTO INTERNO DE CIRCULACIÓN DE VEHÍCULOS DE CARGA EN QUITO
+(Documento ficticio para fines de evaluación del semillero. Los valores no corresponden a la normativa municipal vigente.)
+
+1. OBJETIVO
+Establecer las reglas que deben cumplir los camiones de LogiAndes S.A. al circular y descargar dentro del Distrito Metropolitano de Quito, para planificar rutas que no generen multas ni retrasos.
+
+2. CLASIFICACIÓN DE LOS VEHÍCULOS
+- Camión liviano: peso bruto hasta 3,5 toneladas. Capacidad útil: 120 cajas.
+- Camión mediano: peso bruto de 3,5 a 8 toneladas. Capacidad útil: 200 cajas.
+- Camión pesado: más de 8 toneladas. LogiAndes no usa camiones pesados para distribución urbana.
+
+3. ZONAS DE CIRCULACIÓN
+- Zona A (Centro Histórico): comprende los mercados Central, San Roque, San Francisco, Santa Clara y Arenas, y las calles del casco colonial.
+- Zona B (hipercentro y centro-norte): comprende los mercados Iñaquito, La Floresta, América y Vicentina, y las avenidas Amazonas, 10 de Agosto, 6 de Diciembre y Patria.
+- Zona C (resto del distrito): sur, norte y valles (por ejemplo, Quito Sur, Chiriyacu, Solanda, Cotocollao, Conocoto, Tumbaco).
+
+4. HORARIOS PERMITIDOS DE INGRESO Y DESCARGA
+- Zona A: ingreso y descarga solo de 05:00 a 09:00 y de 20:00 a 22:00. Fuera de ese horario está prohibido el ingreso de camiones medianos; los camiones livianos pueden ingresar de 14:00 a 16:00 únicamente para descargas de hasta 40 cajas.
+- Zona B: se permite circular todo el día, pero está prohibido descargar en las horas pico de 07:00 a 09:00 y de 17:00 a 19:00.
+- Zona C: sin restricción de horario.
+
+5. RESTRICCIÓN POR PLACA (PICO Y PLACA DE CARGA)
+De lunes a viernes, de 06:00 a 09:30 y de 16:00 a 20:00, no pueden circular en las zonas A y B los camiones cuya placa termine en:
+- Lunes: 1 y 2
+- Martes: 3 y 4
+- Miércoles: 5 y 6
+- Jueves: 7 y 8
+- Viernes: 9 y 0
+Sábados, domingos y feriados no aplica la restricción por placa.
+
+6. VELOCIDADES DE PLANIFICACIÓN
+Para estimar tiempos de ruta se usan estas velocidades promedio:
+- Zona A: 12 km/h.
+- Zona B: 20 km/h (12 km/h en horas pico).
+- Zona C: 35 km/h.
+- Autopistas y vías rápidas (Av. Simón Bolívar, Autopista General Rumiñahui, Av. Maldonado): 50 km/h.
+
+7. VÍAS PROHIBIDAS PARA CAMIONES MEDIANOS
+- Calles peatonales y bulevares del Centro Histórico (por ejemplo, la calle García Moreno entre Sucre y Chile en horario diurno).
+- Túneles de la Av. 24 de Mayo después de las 09:00.
+- Calles con pendiente mayor al 15 % en la zona de San Juan y Toctiuco cuando el camión va con más del 80 % de su carga.
+
+8. SANCIONES
+- Descargar fuera del horario en la Zona A: multa de USD 230 y retención del vehículo.
+- Circular con la placa restringida: multa de USD 115.
+- Detenerse en doble fila en la Zona B: multa de USD 60.
+Las multas generadas por una ruta mal planificada se registran como incidente del área de logística.
+
+9. EXCEPCIONES
+Los despachos de emergencia (por ejemplo, desabastecimiento de un mercado declarado por el municipio) pueden ingresar a la Zona A fuera de horario con un permiso firmado por el jefe de logística. El permiso debe registrarse antes de salir de la planta.
