@@ -1,4 +1,6 @@
 import json
+import unicodedata
+import re
 from langchain.agents import create_agent
 from langgraph.checkpoint.memory import InMemorySaver
 from langchain_core.tools import tool
@@ -11,6 +13,22 @@ from .vision import read_order_image
 from .config import IMAGE_FILE
 from .knowledge import parse_place_fiches
 
+# Ajustar con los experimentos de la sección 7, no son valores validados.
+AMBIGUITY_GAP = 0.08      # diferencia mínima entre los dos primeros resultados
+MAX_DISTANCE = 1.0        # distancia vectorial máxima aceptable
+
+def _norm(text: str) -> str:
+    """Minúsculas, sin tildes (Inaquito == Iñaquito) y sin prefijo 'mercado (de|del)'."""
+    text = unicodedata.normalize("NFKD", text or "")
+    text = "".join(c for c in text if not unicodedata.combining(c)).lower()
+    text = re.sub(r"[^a-z0-9ñ ]+", " ", text)
+    text = re.sub(r"^\s*mercado\s+(de\s+|del\s+)?", "", text.strip())
+    return re.sub(r"\s+", " ", text).strip()
+
+def _place_json(p):
+    return {"nombre": p["Nombre"], "id": p["ID"],
+            "lat": float(p["LATITUD"]), "lon": float(p["LONGITUD"])}
+    
 @tool
 def consultar_normativa(pregunta: str) -> str:
     """Consulta reglas internas de LogiAndes. Toda respuesta de horarios, zonas,
@@ -28,29 +46,44 @@ def leer_nota_pedido_de_prueba() -> str:
 
 @tool
 def buscar_mercados(consulta: str) -> str:
-    """Busca mercados por similitud semántica. Devuelve nombres, coordenadas
-    y metadata para que el usuario confirme lugares ambiguos."""
-    # Desambiguación explícita para el caso de prueba "mercado de San...".
-    normalized = consulta.lower().strip()
-    if "san" in normalized and ("mercado" in normalized or len(normalized.split()) <= 3):
-        candidates = [p for p in parse_place_fiches()
-                      if p.get("Nombre", "").lower().startswith("san ")]
+    """Busca mercados por nombre o similitud semántica. Devuelve nombres,
+    coordenadas y metadata para que el usuario confirme lugares ambiguos."""
+    q = _norm(consulta)
+    places = parse_place_fiches()
+
+    # 1) Coincidencia por nombre completo (la consulta contiene el nombre oficial).
+    #    Se elige el nombre más largo para que "san antonio de pichincha"
+    #    no se confunda con otro más corto.
+    matches = [p for p in places
+               if re.search(rf"\b{re.escape(_norm(p['Nombre']))}\b", q)]
+    if matches:
+        best = max(matches, key=lambda p: len(_norm(p["Nombre"])))
+        return json.dumps([_place_json(best)], ensure_ascii=False)
+
+    # 2) Prefijo incompleto: la consulta termina en "san"/"santa" sin más texto.
+    tokens = q.split()
+    if tokens and tokens[-1] in {"san", "santa"}:
+        prefix = tokens[-1] + " "
+        candidates = [p for p in places if _norm(p["Nombre"]).startswith(prefix)]
         if candidates:
-            return "RESULTADOS AMBIGUOS. Pregunta al usuario cuál desea: " + json.dumps([
-                {"nombre":p["Nombre"],"id":p["ID"],"lat":float(p["LATITUD"]),
-                 "lon":float(p["LONGITUD"])} for p in candidates], ensure_ascii=False)
-    results = retrieve_places(consulta, top_k=5)
-    if not results: return "No se encontraron mercados."
-    output = []
-    for doc, score in results:
-        output.append({"nombre": doc.metadata.get("name"),
-            "id": doc.metadata.get("place_id"),
-            "lat": doc.metadata.get("lat"), "lon": doc.metadata.get("lon"),
-            "zona": doc.metadata.get("zona"), "distancia_vectorial": round(float(score),4),
-            "ficha": doc.page_content})
-    # Si los dos primeros son cercanos en distancia, solicitar desambiguación.
-    if len(output) > 1 and abs(output[0]["distancia_vectorial"] - output[1]["distancia_vectorial"]) < 0.08:
-        return "RESULTADOS AMBIGUOS. Pregunta al usuario cuál desea. Opciones: " + json.dumps(output[:3], ensure_ascii=False)
+            return ("RESULTADOS AMBIGUOS. Pregunta al usuario cuál desea: "
+                    + json.dumps([_place_json(p) for p in candidates],
+                                 ensure_ascii=False))
+
+    # 3) Búsqueda semántica con umbral.
+    results = [(d, s) for d, s in retrieve_places(consulta, top_k=5)
+               if float(s) <= MAX_DISTANCE]
+    if not results:
+        return "No se encontraron mercados."
+    output = [{"nombre": d.metadata.get("name"), "id": d.metadata.get("place_id"),
+               "lat": d.metadata.get("lat"), "lon": d.metadata.get("lon"),
+               "zona": d.metadata.get("zona"),
+               "distancia_vectorial": round(float(s), 4),
+               "ficha": d.page_content} for d, s in results]
+    if (len(output) > 1 and
+            abs(output[0]["distancia_vectorial"] - output[1]["distancia_vectorial"]) < AMBIGUITY_GAP):
+        return ("RESULTADOS AMBIGUOS. Pregunta al usuario cuál desea. Opciones: "
+                + json.dumps(output[:3], ensure_ascii=False))
     return json.dumps(output[:3], ensure_ascii=False)
 
 def create_logiandes_agent():
