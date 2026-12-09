@@ -66,15 +66,15 @@ PLANT = {
 VEHICLES = {
     "LA-01": {
         "capacidad": 200,
-        "placa": "LA-001"
+        "placa": "PBA-1234"
     },
     "LA-02": {
         "capacidad": 200,
-        "placa": "LA-002"
+        "placa": "PBC-5671"
     },
     "LA-03": {
         "capacidad": 120,
-        "placa": "LA-003"
+        "placa": "PBD-9088"
     }
 }
 
