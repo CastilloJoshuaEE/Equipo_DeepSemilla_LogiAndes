@@ -1,4 +1,4 @@
-from itertools import permutations
+from itertools import permutations, combinations
 from datetime import datetime, timedelta
 from pathlib import Path
 import json
@@ -16,6 +16,13 @@ COST_KM = 0.85
 COST_HOUR = 6.50
 MAX_TRIP_HOURS = 4.0
 MAX_SHIFT_HOURS = 8.0
+# Supuesto (a confirmar con la política): un urgente llega "tarde" si llega
+# después de esta hora del día de salida.
+URGENT_DEADLINE_HOUR = 8
+# Hasta este número de paradas se evalúan todas las permutaciones de un viaje
+# y todos los repartos posibles; por encima se usa 2-opt con el mismo criterio.
+MAX_PERMUTATION_STOPS = 6
+MAX_PARTITION_STOPS = 6
 
 _GRAPH = None
 def load_graph():
@@ -93,6 +100,7 @@ def route_metrics(order, boxes_by_name, matrix, all_stops, departure, vehicle):
     # esperas por ventanas de descarga y descarga fija por mercado.
     current = 0
     km_total = drive_min = unload_min = waiting_min = 0.0
+    window_violations = 0
     clock = departure
     arrivals = []
     for idx in order:
@@ -110,9 +118,12 @@ def route_metrics(order, boxes_by_name, matrix, all_stops, departure, vehicle):
             clock += timedelta(minutes=1)
             wait += 1
         waiting_min += wait
+        window_ok = arrival_allowed(destination, clock, vehicle, qty)
+        if not window_ok:
+            window_violations += 1
         arrivals.append({"mercado": destination["mercado"],
                          "llegada": clock, "zona": zone_for(destination["mercado"]),
-                         "espera_min": wait})
+                         "espera_min": wait, "ventana_ok": window_ok})
         unload = unload_minutes(qty)
         unload_min += unload
         clock += timedelta(minutes=unload)
@@ -126,7 +137,8 @@ def route_metrics(order, boxes_by_name, matrix, all_stops, departure, vehicle):
     return {"km": km_total, "drive_min": drive_min,
             "unload_min": unload_min, "waiting_min": waiting_min,
             "duration_min": drive_min + unload_min + waiting_min,
-            "finish": clock, "arrivals": arrivals}
+            "finish": clock, "arrivals": arrivals,
+            "window_violations": window_violations}
 
 def nearest_neighbor_order(indices, matrix):
     remaining = set(indices)
@@ -326,66 +338,218 @@ def make_map(trips, route_details, filename="mapa_despacho.html"):
     m.save(str(path))
     return str(path)
 
+# ==========================================================================
+# Optimización consciente de ventanas horarias (corrección E3)
+# ==========================================================================
+
+def trip_cost(metrics):
+    return (metrics["km"] * COST_KM
+            + metrics["duration_min"] / 60.0 * COST_HOUR + FIXED_COST)
+
+def score_trip(metrics, ctx):
+    """Clave lexicográfica (menor es mejor) para un viaje ya simulado:
+    urgentes tardíos, exceso de cadena de frío, exceso de jornada acumulada,
+    minutos y costo. Los excesos se miden en minutos para que, si no existe
+    plan factible, se prefiera el menos malo."""
+    late = sum(1 for a in metrics["arrivals"]
+               if a["mercado"] in ctx["urgent_names"]
+               and a["llegada"] > ctx["deadline"])
+    cold_over = max(0.0, metrics["duration_min"] - MAX_TRIP_HOURS * 60)
+    elapsed = (metrics["finish"] - ctx["plan_start"]).total_seconds() / 60.0
+    shift_over = max(0.0, elapsed - MAX_SHIFT_HOURS * 60)
+    return (late, round(cold_over, 2), round(shift_over, 2),
+            round(metrics["duration_min"], 2), round(trip_cost(metrics), 2))
+
+def _simulate(order, ctx, start):
+    m = route_metrics(order, ctx["boxes"], ctx["matrix"], ctx["all_stops"],
+                      start, ctx["vehicle"])
+    return m, score_trip(m, ctx)
+
+def two_opt_by_key(order, ctx, start):
+    """2-opt que compara con route_metrics y la clave de score_trip."""
+    best = order[:]
+    best_m, best_key = _simulate(best, ctx, start)
+    improved = True
+    while improved:
+        improved = False
+        for i in range(len(best) - 1):
+            for j in range(i + 1, len(best)):
+                cand = best[:i] + list(reversed(best[i:j+1])) + best[j+1:]
+                m, key = _simulate(cand, ctx, start)
+                if key < best_key:
+                    best, best_m, best_key, improved = cand, m, key, True
+    return best, best_m, best_key
+
+def best_trip_order(indices, ctx, start):
+    """Mejor orden de un viaje que sale a la hora `start`."""
+    memo_key = (tuple(sorted(indices)), start)
+    if memo_key in ctx["memo"]:
+        return ctx["memo"][memo_key]
+    if len(indices) <= MAX_PERMUTATION_STOPS:
+        best = None
+        for cand in permutations(sorted(indices)):
+            m, key = _simulate(list(cand), ctx, start)
+            if best is None or key < best[2]:
+                best = (list(cand), m, key)
+        result = best
+    else:
+        urgent = [i for i in indices if ctx["all_stops"][i].get("urgente")]
+        normal = [i for i in indices if i not in urgent]
+        seed = two_opt(urgent + nearest_neighbor_order(normal, ctx["matrix"]),
+                       ctx["matrix"])
+        result = two_opt_by_key(seed, ctx, start)
+    ctx["memo"][memo_key] = result
+    return result
+
+def evaluate_sequence(blocks, ctx):
+    """Simula los viajes en cadena (cada uno sale cuando termina el anterior)."""
+    clock = ctx["plan_start"]
+    trips = []
+    for block in blocks:
+        order, m, key = best_trip_order(block, ctx, clock)
+        trips.append({"order": order, "metrics": m, "start": clock, "key": key})
+        clock = m["finish"]
+    total_min = sum(t["metrics"]["duration_min"] for t in trips)
+    plan_key = (sum(t["key"][0] for t in trips),
+                round(sum(t["key"][1] for t in trips), 2),
+                round(max(0.0, total_min - MAX_SHIFT_HOURS * 60), 2),
+                round(total_min, 2),
+                round(sum(t["key"][4] for t in trips), 2))
+    return plan_key, trips
+
+def set_partitions(items, capacity, qty):
+    """Repartos de `items` en viajes que respetan la capacidad."""
+    if not items:
+        yield []
+        return
+    first, rest = items[0], items[1:]
+    for r in range(len(rest) + 1):
+        for combo in combinations(rest, r):
+            block = [first] + list(combo)
+            if sum(qty[i] for i in block) > capacity:
+                continue
+            remaining = [x for x in rest if x not in combo]
+            for part in set_partitions(remaining, capacity, qty):
+                yield [block] + part
+
+def optimize_plan(stops, vehicle, departure, matrix, all_stops):
+    """Devuelve el mejor plan para `vehicle`: reparto, orden de viajes y de
+    paradas elegidos por la clave de score_trip, no por kilómetros."""
+    capacity = VEHICLES[vehicle]["capacidad"]
+    greedy = assign_trips(stops, capacity)          # valida pedidos > capacidad
+    name_to_idx = {p["mercado"]: i for i, p in enumerate(all_stops) if i > 0}
+    qty = {i: int(all_stops[i]["cajas"]) for i in name_to_idx.values()}
+    ctx = {"matrix": matrix, "all_stops": all_stops, "vehicle": vehicle,
+           "boxes": {p["mercado"]: int(p["cajas"]) for p in stops},
+           "urgent_names": {p["mercado"] for p in stops if p.get("urgente")},
+           "plan_start": departure,
+           "deadline": departure.replace(hour=URGENT_DEADLINE_HOUR, minute=0,
+                                         second=0, microsecond=0),
+           "memo": {}}
+    indices = sorted(name_to_idx.values())
+    if len(indices) <= MAX_PARTITION_STOPS:
+        method = "exhaustivo (repartos x orden de viajes x permutaciones)"
+        candidates = (seq for part in set_partitions(indices, capacity, qty)
+                      for seq in permutations(part))
+    else:
+        method = "reparto voraz + 2-opt con ventanas horarias"
+        candidates = [[[name_to_idx[p["mercado"]] for p in trip] for trip in greedy]]
+    best = None
+    for blocks in candidates:
+        key, trips = evaluate_sequence([list(b) for b in blocks], ctx)
+        if best is None or key < best[0]:
+            best = (key, trips)
+    key, trips = best
+    problems = []
+    for t_idx, t in enumerate(trips, start=1):
+        m = t["metrics"]
+        t["problems"] = []
+        if m["duration_min"] > MAX_TRIP_HOURS * 60:
+            t["problems"].append(f"cadena de frío: {m['duration_min']:.0f} min > {MAX_TRIP_HOURS*60:.0f}")
+        elapsed = (m["finish"] - departure).total_seconds() / 60.0
+        if elapsed > MAX_SHIFT_HOURS * 60:
+            t["problems"].append(f"jornada acumulada: {elapsed:.0f} min > {MAX_SHIFT_HOURS*60:.0f}")
+        if m["window_violations"]:
+            t["problems"].append(f"{m['window_violations']} parada(s) sin ventana de descarga válida")
+        problems += [f"Viaje {t_idx}: {x}" for x in t["problems"]]
+    late = [a["mercado"] for t in trips for a in t["metrics"]["arrivals"]
+            if a["mercado"] in ctx["urgent_names"] and a["llegada"] > ctx["deadline"]]
+    return {"trips": trips, "key": key, "factible": not problems,
+            "problemas": problems, "urgentes_tardios": late, "metodo": method}
+
 def calculate_dispatch(stops, vehicle, departure_text, exact_compare=True):
     v = validate_route_input(stops, vehicle, departure_text)
     departure = datetime.strptime(departure_text, "%Y-%m-%d %H:%M")
     warnings = check_restrictions(vehicle, departure, stops)
-    trips = assign_trips(stops, v["capacidad"])
     G = load_graph()
+    matrix, paths, all_stops = distance_matrix(G, stops)
+    plan = optimize_plan(stops, vehicle, departure, matrix, all_stops)
+
     route_details, summaries = [], []
     total_km = total_min = total_cost = 0.0
-    current_departure = departure
-    for t_idx, trip in enumerate(trips, start=1):
-        matrix, paths, all_stops = distance_matrix(G, trip)
-        indices = list(range(1, len(all_stops)))
-        # La prioridad urgente también influye en la construcción de la ruta.
-        urgent_indices = [i for i in indices if all_stops[i].get("urgente")]
-        normal_indices = [i for i in indices if i not in urgent_indices]
-        seed = urgent_indices + nearest_neighbor_order(normal_indices, matrix)
-        heuristic = two_opt(seed, matrix)
-        boxes = {p["mercado"]: int(p["cajas"]) for p in trip}
-        metrics = route_metrics(heuristic, boxes, matrix, all_stops, current_departure, vehicle)
-        if metrics["duration_min"] > MAX_TRIP_HOURS * 60:
-            warnings.append(f"El viaje {t_idx} supera el límite de cadena de frío de 4 horas.")
-        if exact_compare and len(indices) <= 8:
-            optimum, optimum_km = exact_order(indices, matrix)
-            heuristic_km = sum(matrix[a,b] for a,b in zip([0]+heuristic, heuristic+[0]))
-            comparison = {"heuristic_km": round(heuristic_km, 2),
+    for t_idx, t in enumerate(plan["trips"], start=1):
+        order, metrics = t["order"], t["metrics"]
+        trip_indices = sorted(order)
+        boxes = {all_stops[i]["mercado"]: int(all_stops[i]["cajas"]) for i in trip_indices}
+        if exact_compare and len(order) <= 8:
+            optimum, optimum_km = exact_order(trip_indices, matrix)
+            chosen_km = sum(matrix[a, b] for a, b in zip([0] + order, order + [0]))
+            comparison = {"heuristic_km": round(chosen_km, 2),
                           "exact_km": round(optimum_km, 2),
-                          "gap_percent": round((heuristic_km-optimum_km)/optimum_km*100, 2) if optimum_km else 0}
+                          "gap_percent": round((chosen_km - optimum_km) / optimum_km * 100, 2) if optimum_km else 0,
+                          "nota": "heuristic_km = orden elegido (optimiza tiempo/ventanas); exact_km = mínimo solo en km"}
         else:
             comparison = None
-        ordered_stops = [all_stops[i] for i in heuristic]
-        # Recorrido completo de nodos para dibujar la polilínea.
+        ordered_stops = [all_stops[i] for i in order]
         full_path = []
-        chain = [0] + heuristic + [0]
-        for a,b in zip(chain, chain[1:]):
-            segment = paths[a,b]
+        chain = [0] + order + [0]
+        for a, b in zip(chain, chain[1:]):
+            segment = paths[a, b]
             full_path.extend(segment if not full_path else segment[1:])
-        duration_h = metrics["duration_min"] / 60.0
-        cost = metrics["km"] * COST_KM + duration_h * COST_HOUR + FIXED_COST
+        cost = trip_cost(metrics)
         total_km += metrics["km"]; total_min += metrics["duration_min"]; total_cost += cost
-        detail = {"ordered_stops": ordered_stops, "node_path": full_path}
-        route_details.append(detail)
+        route_details.append({"ordered_stops": ordered_stops, "node_path": full_path})
         summaries.append({
             "viaje": t_idx, "mercados": [{"mercado": p["mercado"], "cajas": p["cajas"]} for p in ordered_stops],
             "cajas_totales": sum(boxes.values()), "capacidad": v["capacidad"],
             "km": round(metrics["km"], 2), "minutos": round(metrics["duration_min"], 1),
             "espera_minutos": round(metrics["waiting_min"], 1),
             "costo_usd": round(cost, 2), "comparacion": comparison,
-            "inicio": current_departure.strftime("%H:%M"), "fin_estimado": metrics["finish"].strftime("%H:%M"),
-            "llegadas_estimadas": [{"mercado": a["mercado"], "hora": a["llegada"].strftime("%H:%M"), "espera_minutos": a["espera_min"]} for a in metrics["arrivals"]]
+            "factible": not t["problems"], "incumplimientos": t["problems"],
+            "inicio": t["start"].strftime("%H:%M"), "fin_estimado": metrics["finish"].strftime("%H:%M"),
+            "llegadas_estimadas": [{"mercado": a["mercado"], "hora": a["llegada"].strftime("%H:%M"),
+                                    "espera_minutos": a["espera_min"]} for a in metrics["arrivals"]]
         })
-        # La política no especifica duración de recarga; se asume cero minutos
-        # para poder encadenar viajes, y se documenta como limitación.
-        current_departure = metrics["finish"]
-    if total_min > MAX_SHIFT_HOURS * 60:
-        warnings.append("La duración acumulada supera la jornada máxima de 8 horas.")
+    trips = [[all_stops[i] for i in t["order"]] for t in plan["trips"]]
+
+    alternatives = []
+    if not plan["factible"]:
+        warnings.append("EL PLAN NO ES FACTIBLE con " + vehicle + ": " + "; ".join(plan["problemas"]))
+        for other in VEHICLES:
+            if other == vehicle:
+                continue
+            try:
+                alt = optimize_plan(stops, other, departure, matrix, all_stops)
+            except ValueError:
+                continue
+            if alt["factible"]:
+                alternatives.append({
+                    "camion": other, "placa": VEHICLES[other]["placa"],
+                    "numero_viajes": len(alt["trips"]),
+                    "minutos": round(sum(t["metrics"]["duration_min"] for t in alt["trips"]), 1),
+                    "costo_usd": round(sum(trip_cost(t["metrics"]) for t in alt["trips"]), 2)})
+        if not alternatives:
+            warnings.append("Ningún otro camión logra un plan factible a esa hora de salida; considerar otra hora o dividir la entrega.")
+    if plan["urgentes_tardios"]:
+        warnings.append(f"Urgentes entregados después de las {URGENT_DEADLINE_HOUR:02d}:00: " + ", ".join(plan["urgentes_tardios"]))
+
     map_path = make_map(trips, route_details)
     return {"camion": vehicle, "placa": v["placa"], "capacidad_por_viaje": v["capacidad"],
-        "demanda_total": sum(int(p["cajas"]) for p in stops), "numero_viajes": len(trips),
-        "viajes": summaries, "total_km": round(total_km,2),
-        "total_minutos": round(total_min,1), "costo_total_usd": round(total_cost,2),
+        "demanda_total": sum(int(p["cajas"]) for p in stops), "numero_viajes": len(plan["trips"]),
+        "viajes": summaries, "total_km": round(total_km, 2),
+        "total_minutos": round(total_min, 1), "costo_total_usd": round(total_cost, 2),
+        "factible": plan["factible"], "metodo_optimizacion": plan["metodo"],
+        "alternativas": alternatives,
         "advertencias": warnings, "mapa_html": map_path}
 
 @tool
