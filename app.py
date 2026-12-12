@@ -10,18 +10,42 @@ from src.agents import create_logiandes_agent
 from src.routing import calculate_dispatch
 from src.actions import register_dispatch
 from src.utils import content_to_text
+from src.tour import render_tour
 
 st.set_page_config(page_title="DeepSemilla | LogiAndes", layout="wide")
 st.title("DeepSemilla – LogiAndes")
 st.caption("Asistente conversacional para planificación y optimización de despachos en Quito")
+if "tour_nonce" not in st.session_state:
+    st.session_state.tour_nonce = 0
+
 st.info("Proyecto académico. Las políticas de circulación y costos son datos ficticios proporcionados para el ejercicio.")
 
 with st.sidebar:
     st.header("Configuración")
     if st.button("Construir / verificar bases vectoriales"):
-        with st.spinner("Generando embeddings Gemini y colecciones Chroma..."):
-            policy, places = build_vector_stores()
-        st.success(f"Normativa: {policy._collection.count()} chunks | Lugares: {places._collection.count()} fichas")
+        with st.status("Preparando bases vectoriales…", expanded=True) as estado:
+            st.write("📄 Leyendo normativa y fichas de mercados…")
+            st.write("🧠 Generando embeddings con Gemini (puede tardar unos segundos)…")
+            try:
+                policy, places = build_vector_stores()
+                estado.update(
+                    label=f"Bases listas — Normativa: {policy._collection.count()} chunks | "
+                          f"Lugares: {places._collection.count()} fichas",
+                    state="complete", expanded=False)
+            except Exception as exc:
+                estado.update(label="No se pudieron construir las bases", state="error")
+                st.error(str(exc))
+    if st.button("🧭 Ver visita guiada"):
+        st.session_state.tour_nonce += 1
+    with st.expander("▶ Escenario de demostración"):
+        st.caption("Copia este mensaje y pégalo en la pestaña Asistente:")
+        st.code(
+            "Planifica 350 cajas para San Roque, Central, Santa Clara e Iñaquito "
+            "con el camión LA-02 (máx. 200 cajas por viaje). Prioriza las 80 cajas "
+            "urgentes de San Roque antes de las 08:00. Fecha de despacho: 15/12/2026. "
+            "Propón la hora de salida. No registres todavía el despacho.",
+            language=None,
+        )
     st.divider()
     st.write("Flota")
     for name, v in VEHICLES.items():
@@ -100,8 +124,9 @@ with tab_chat:
                 temp_path.parent.mkdir(exist_ok=True, parents=True)
                 temp_path.write_bytes(imagen.getvalue())
 
-                with st.spinner("Procesando imagen con Gemini Vision..."):
+                with st.status("Leyendo la nota con Gemini Vision…", expanded=False) as est_img:
                     resultado_vision = read_order_image(temp_path)
+                    est_img.update(label="Nota leída", state="complete")
 
                 with st.chat_message("user"):
                     st.markdown(texto or "(imagen adjunta)")
@@ -129,19 +154,22 @@ with tab_chat:
 
         # 5. Invocar al orquestador
         try:
-            if st.session_state.agent is None:
-                st.session_state.agent = create_logiandes_agent()
-
             consulta = texto + contexto_imagen
             st.session_state.last_map_path = None
 
             with st.chat_message("assistant"):
-                with st.spinner("Consultando agentes especializados..."):
+                with st.status("Los agentes están trabajando…", expanded=True) as est_chat:
+                    if st.session_state.agent is None:
+                        st.write("⚙️ Iniciando el orquestador (solo la primera vez)…")
+                        st.session_state.agent = create_logiandes_agent()
+                    st.write("📚 Consultando normativa, lugares y rutas. "
+                             "Una planificación completa puede tardar entre 20 y 60 s…")
                     result = st.session_state.agent.invoke(
                         {"messages": [{"role": "user", "content": consulta}]},
                         config={"configurable": {"thread_id": st.session_state.thread_id}},
                     )
                     answer = content_to_text(result["messages"][-1].content)
+                    est_chat.update(label="Respuesta lista", state="complete", expanded=False)
 
                 # Detectar si la respuesta contiene un JSON con mapa_html
                 mapa_path_en_respuesta = None
@@ -194,7 +222,9 @@ with tab_image:
     uploaded = st.file_uploader("Cargar nota de pedido PNG/JPG", type=["png","jpg","jpeg"])
     if st.button("Analizar nota con Gemini Vision"):
         try:
-            result = read_order_image(uploaded if uploaded else IMAGE_FILE)
+            with st.status("Analizando la nota con Gemini Vision…", expanded=False) as est:
+                result = read_order_image(uploaded if uploaded else IMAGE_FILE)
+                est.update(label="Análisis completado", state="complete")
             st.json(result)
             if result.get("valida"):
                 st.success("Nota aceptada: contiene mercado y cantidad.")
@@ -229,7 +259,12 @@ with tab_route:
                 stops.append({"mercado":name,"lat":float(p["LATITUD"]),
                     "lon":float(p["LONGITUD"]),"cajas":qty,
                     "urgente":name.lower() in urgents})
-            result = calculate_dispatch(stops, vehicle, f"{date:%Y-%m-%d} {time:%H:%M}")
+            with st.status("Calculando la planificación…", expanded=True) as est:
+                st.write("🛣️ Calculando distancias con Dijkstra sobre el grafo vial…")
+                st.write("🔀 Optimizando el orden de visita (vecino más cercano + 2-opt)…")
+                st.write("🗺️ Generando el mapa…")
+                result = calculate_dispatch(stops, vehicle, f"{date:%Y-%m-%d} {time:%H:%M}")
+                est.update(label="Planificación lista", state="complete", expanded=False)
             st.json(result)
             map_path = Path(result["mapa_html"])
             st.components.v1.html(map_path.read_text(encoding="utf-8"), height=650, scrolling=True)
@@ -243,7 +278,9 @@ with tab_tests:
     st.markdown("**1. Consulta sin respaldo documental**")
     st.write("Pregunta: ¿Cuál es el precio de la leche?")
     if st.button("Ejecutar prueba RAG"):
-        try: st.markdown(__import__("src.knowledge", fromlist=["answer_policy"]).answer_policy("¿Cuál es el precio de la leche?"))
+        try:
+            with st.spinner("Consultando la normativa…"):
+                st.markdown(answer_policy("¿Cuál es el precio de la leche?"))
         except Exception as e: st.error(str(e))
     st.markdown("**2. Registro sin conductor**")
     st.write("Datos enviados: fecha, camión, mercados, cajas, km, duración y costo. Falta el conductor.")
@@ -269,5 +306,10 @@ with tab_tests:
     st.markdown("**3. Consulta normativa**")
     q = st.text_input("Consulta sobre reglas internas", "¿Cuánto cuesta la multa por detenerse en doble fila en la Amazonas?")
     if st.button("Consultar normativa"):
-        try: st.markdown(__import__("src.knowledge", fromlist=["answer_policy"]).answer_policy(q))
+        try:
+            with st.spinner("Consultando la normativa…"):
+                st.markdown(answer_policy(q))
         except Exception as e: st.error(str(e))
+
+# Visita guiada (debe ir al final del script)
+render_tour(st.session_state.tour_nonce)
