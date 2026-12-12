@@ -6,6 +6,12 @@ def content_to_text(content) -> str:
     Gemini puede devolver una cadena o una lista de bloques como
     {"type": "text", "text": "...", "extras": {...}}.
     Se omiten metadatos, firmas y bloques que no sean texto.
+
+    Cambios de robustez:
+    - Si content es None, devuelve "".
+    - Si content es una lista vacía o con bloques sin 'text', devuelve "".
+    - Si content es un dict sin 'text', devuelve "".
+    - Nunca lanza excepción; siempre devuelve un string.
     """
     if content is None:
         return ""
@@ -26,4 +32,10 @@ def content_to_text(content) -> str:
         text = content.get("text")
         if isinstance(text, str):
             return text.strip()
+        # Si el dict no tiene 'text', intentar con 'content' o 'message'
+        for key in ("content", "message", "output"):
+            val = content.get(key)
+            if isinstance(val, str) and val.strip():
+                return val.strip()
+        return ""
     return str(content).strip()

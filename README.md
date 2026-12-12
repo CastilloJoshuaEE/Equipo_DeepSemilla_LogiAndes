@@ -161,7 +161,6 @@ Gemini puede entregar el contenido de una respuesta como una lista de bloques qu
 
 El mapa de despachos se genera sin teselas externas (`tiles=None`). Las calles de fondo se dibujan a partir del grafo GraphML local incluido en `datos_mapa/`. Por tanto, el HTML no solicita mosaicos al servidor público de teselas de OpenStreetMap y evita el bloqueo HTTP 403 por uso de ese servicio. Se conserva la atribución a OpenStreetMap. El archivo HTML sigue necesitando conexión a Internet para cargar las bibliotecas JavaScript/CSS de Folium/Leaflet desde sus CDN, pero no para descargar el fondo cartográfico.
 
-
 ## Experimentos de top_k y umbral de distancia
 
 Ejecutado con `python experimentos_rag.py` sobre la colección de normativa.

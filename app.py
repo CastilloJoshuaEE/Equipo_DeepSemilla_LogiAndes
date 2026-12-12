@@ -18,9 +18,13 @@ st.caption("Asistente conversacional para planificación y optimización de desp
 if "tour_nonce" not in st.session_state:
     st.session_state.tour_nonce = 0
 
-st.info("Proyecto académico. Las políticas de circulación y costos son datos ficticios proporcionados para el ejercicio.")
+st.info("Proyecto académico realizado por los estudiantes: Castillo Joshúa y Delgado Justin. Las políticas de circulación y costos son datos ficticios proporcionados para el ejercicio.")
 
 with st.sidebar:
+    if st.button("Reiniciar app"):
+        st.session_state.clear()
+        st.rerun()    
+    st.divider()    
     st.header("Configuración")
     if st.button("Construir / verificar bases vectoriales"):
         with st.status("Preparando bases vectoriales…", expanded=True) as estado:
@@ -37,7 +41,7 @@ with st.sidebar:
                 st.error(str(exc))
     if st.button("🧭 Ver visita guiada"):
         st.session_state.tour_nonce += 1
-    with st.expander("▶ Escenario de demostración"):
+    with st.expander("Escenario de demostración"):
         st.caption("Copia este mensaje y pégalo en la pestaña Asistente:")
         st.code(
             "Planifica 350 cajas para San Roque, Central, Santa Clara e Iñaquito "
@@ -275,41 +279,253 @@ with tab_route:
 
 with tab_tests:
     st.subheader("Pruebas de control")
+    st.caption("Cada botón ejecuta una prueba del proyecto y muestra el resultado. "
+               "Equivalen a las pruebas de `test_controls.py`, pero visibles en la app.")
+
+    # =====================================================================
+    # GRUPO 1: NORMATIVA Y VALIDACIÓN (RAG + registro)
+    # =====================================================================
+    st.markdown("### Grupo 1 — Normativa y validación")
+
+    # Prueba 1: consulta sin respaldo documental
     st.markdown("**1. Consulta sin respaldo documental**")
     st.write("Pregunta: ¿Cuál es el precio de la leche?")
-    if st.button("Ejecutar prueba RAG"):
+    if st.button("Ejecutar prueba RAG", key="test_rag"):
         try:
             with st.spinner("Consultando la normativa…"):
-                st.markdown(answer_policy("¿Cuál es el precio de la leche?"))
-        except Exception as e: st.error(str(e))
+                respuesta = answer_policy("¿Cuál es el precio de la leche?")
+            st.markdown(respuesta)
+            if "no tengo" in respuesta.lower() or "no tengo esa información" in respuesta.lower():
+                st.success(" Prueba superada: el sistema reconoce que no tiene la información.")
+            else:
+                st.warning(" El sistema respondió algo distinto a 'No tengo esa información'.")
+        except Exception as e:
+            st.error(str(e))
+
+    # Prueba 2: registro sin conductor
     st.markdown("**2. Registro sin conductor**")
     st.write("Datos enviados: fecha, camión, mercados, cajas, km, duración y costo. Falta el conductor.")
-    if st.button("Probar registro incompleto"):
+    if st.button("Probar registro incompleto", key="test_registro_sin_conductor"):
         datos_prueba = {
             "fecha": "2026-12-15",
             "camion": "LA-02",
-            "conductor": "",  # falta a propósito
+            "conductor": "",
             "mercados": ["San Roque"],
             "cajas": {"San Roque": 80},
             "kilometros": 12.5,
             "duracion": "01:30",
             "costo": 35.0,
         }
-        # Mostrar los datos parciales que SÍ llegaron
         st.markdown("**Datos recibidos (sin conductor):**")
         st.json({k: v for k, v in datos_prueba.items() if k != "conductor"})
-
-        # Ejecutar el validador y mostrar el resultado
         result = register_dispatch(datos_prueba)
         st.markdown("**Resultado del validador:**")
         st.json(result)
-    st.markdown("**3. Consulta normativa**")
-    q = st.text_input("Consulta sobre reglas internas", "¿Cuánto cuesta la multa por detenerse en doble fila en la Amazonas?")
-    if st.button("Consultar normativa"):
+        if result.get("registrado") is False and "conductor" in result.get("faltantes", []):
+            st.success(" Prueba superada: el validador rechazó la solicitud sin conductor.")
+        else:
+            st.error(" Prueba fallida: el validador no rechazó la solicitud sin conductor.")
+
+    # Prueba 3: consulta normativa
+    st.markdown("**3. Consulta normativa válida**")
+    q = st.text_input(
+        "Consulta sobre reglas internas",
+        "¿Cuánto cuesta la multa por detenerse en doble fila en la Amazonas?",
+        key="test_normativa_q",
+    )
+    if st.button("Consultar normativa", key="test_normativa"):
         try:
             with st.spinner("Consultando la normativa…"):
-                st.markdown(answer_policy(q))
-        except Exception as e: st.error(str(e))
+                respuesta = answer_policy(q)
+            st.markdown(respuesta)
+            if "$60" in respuesta or "60" in respuesta:
+                st.success(" Prueba superada: la respuesta cita la multa de USD 60.")
+            else:
+                st.warning(" La respuesta no menciona la multa de USD 60.")
+        except Exception as e:
+            st.error(str(e))
 
+    # =====================================================================
+    # GRUPO 2: MERCADOS, RUTAS Y PLACAS
+    # =====================================================================
+    st.markdown("### Grupo 2 — Mercados, rutas y placas")
+
+    # Prueba 4: placas coinciden con la política
+    st.markdown("**4. Placas de la flota coinciden con la política**")
+    if st.button("Verificar placas", key="test_placas"):
+        from src.config import VEHICLES
+        esperadas = {
+            "LA-01": "PBA-1234",
+            "LA-02": "PBC-5671",
+            "LA-03": "PBD-9088",
+        }
+        ok = all(VEHICLES[k]["placa"] == v for k, v in esperadas.items())
+        st.json({k: {"placa_config": VEHICLES[k]["placa"], "placa_politica": v}
+                 for k, v in esperadas.items()})
+        if ok:
+            st.success(" Prueba superada: las tres placas coinciden con la política.")
+        else:
+            st.error(" Prueba fallida: alguna placa no coincide con la política.")
+
+    # Prueba 5: Santa Clara se resuelve correctamente
+    st.markdown("**5. El buscador resuelve 'Santa Clara'**")
+    if st.button("Probar 'Santa Clara'", key="test_santa_clara"):
+        from src.agents import buscar_mercados
+        resultado = buscar_mercados.invoke({"consulta": "Santa Clara"})
+        st.code(resultado)
+        if "Santa Clara" in resultado and "RESULTADOS AMBIGUOS" not in resultado:
+            st.success(" Prueba superada: 'Santa Clara' se resuelve sin ambigüedad.")
+        else:
+            st.error(" Prueba fallida: 'Santa Clara' devuelve una lista ambigua.")
+
+    # Prueba 6: San Roque se resuelve correctamente
+    st.markdown("**6. El buscador resuelve 'Mercado San Roque'**")
+    if st.button("Probar 'Mercado San Roque'", key="test_san_roque"):
+        from src.agents import buscar_mercados
+        resultado = buscar_mercados.invoke({"consulta": "Mercado San Roque"})
+        st.code(resultado)
+        if "San Roque" in resultado:
+            st.success(" Prueba superada: 'Mercado San Roque' se resuelve correctamente.")
+        else:
+            st.error(" Prueba fallida: 'Mercado San Roque' no se resuelve.")
+
+    # Prueba 7: separación por capacidad
+    st.markdown("**7. Separación de viajes por capacidad (350 cajas, LA-02)**")
+    if st.button("Probar separación por capacidad", key="test_capacidad"):
+        from src.routing import assign_trips
+        stops = [
+            {"mercado": "San Roque", "cajas": 80, "urgente": True},
+            {"mercado": "Central", "cajas": 120, "urgente": False},
+            {"mercado": "Santa Clara", "cajas": 60, "urgente": False},
+            {"mercado": "Iñaquito", "cajas": 90, "urgente": False},
+        ]
+        trips = assign_trips(stops, 200)
+        st.json({"viajes": len(trips),
+                 "cajas_por_viaje": [sum(p["cajas"] for p in t) for t in trips],
+                 "detalle": [[p["mercado"] for p in t] for t in trips]})
+        if len(trips) == 2 and all(sum(p["cajas"] for p in t) <= 200 for t in trips):
+            st.success(" Prueba superada: 350 cajas se reparten en 2 viajes sin superar 200 por viaje.")
+        else:
+            st.error(" Prueba fallida: la separación por capacidad no es correcta.")
+
+    # Prueba 8: zonas A, B y C
+    st.markdown("**8. Clasificación de zonas A, B y C**")
+    if st.button("Verificar zonas", key="test_zonas"):
+        from src.routing import zone_for
+        casos = {"San Roque": "A", "Iñaquito": "B", "Quito Sur": "C"}
+        resultado = {k: zone_for(k) for k in casos}
+        st.json(resultado)
+        if all(resultado[k] == v for k, v in casos.items()):
+            st.success(" Prueba superada: las tres zonas se clasifican correctamente.")
+        else:
+            st.error(" Prueba fallida: alguna zona no se clasifica bien.")
+
+    # Prueba 09: el registro rechaza km 0, km negativos y fecha inválida
+    st.markdown("**9. El registro rechaza km 0, km negativos y fecha inválida**")
+    st.caption("Se prueban tres casos inválidos. ")
+
+    # Caso 1: kilómetros = 0
+    st.markdown("**Caso 1 — kilómetros = 0**")
+    st.markdown(f"Fecha usada: `2026-12-15` — Kilómetros usados: `0`")
+    if st.button("Probar km = 0", key="test_registro_km_cero"):
+        from src.actions import register_dispatch
+        caso = register_dispatch({
+            "fecha": "2026-12-15", "camion": "LA-02", "conductor": "Juan",
+            "mercados": ["San Roque"], "cajas": {"San Roque": 80},
+            "kilometros": 0, "duracion": "01:00", "costo": 30,
+        })
+        st.markdown("**Datos enviados:**")
+        st.json({
+            "fecha": "2026-12-15", "camion": "LA-02", "conductor": "Juan",
+            "mercados": ["San Roque"], "cajas": {"San Roque": 80},
+            "kilometros": 0, "duracion": "01:00", "costo": 30,
+        })
+        st.markdown("**Resultado del validador:**")
+        st.json(caso)
+        ok = caso.get("registrado") is False and any("kilometros" in inv for inv in caso.get("invalidos", []))
+        if ok:
+            st.success(" Prueba superada: el validador rechazó kilómetros = 0.")
+        else:
+            st.error(" Prueba fallida: el validador aceptó kilómetros = 0.")
+
+    # Caso 2: kilómetros negativos
+    st.markdown("**Caso 2 — kilómetros negativos**")
+    st.markdown(f"Fecha usada: `2026-12-15` — Kilómetros usados: `-5.0`")
+    if st.button("Probar km negativos", key="test_registro_km_negativos"):
+        from src.actions import register_dispatch
+        caso = register_dispatch({
+            "fecha": "2026-12-15", "camion": "LA-02", "conductor": "Juan",
+            "mercados": ["San Roque"], "cajas": {"San Roque": 80},
+            "kilometros": -5.0, "duracion": "01:00", "costo": 30,
+        })
+        st.markdown("**Datos enviados:**")
+        st.json({
+            "fecha": "2026-12-15", "camion": "LA-02", "conductor": "Juan",
+            "mercados": ["San Roque"], "cajas": {"San Roque": 80},
+            "kilometros": -5.0, "duracion": "01:00", "costo": 30,
+        })
+        st.markdown("**Resultado del validador:**")
+        st.json(caso)
+        ok = caso.get("registrado") is False and any("kilometros" in inv for inv in caso.get("invalidos", []))
+        if ok:
+            st.success(" Prueba superada: el validador rechazó kilómetros negativos.")
+        else:
+            st.error(" Prueba fallida: el validador aceptó kilómetros negativos.")
+
+    # Caso 3: fecha inválida
+    st.markdown("**Caso 3 — fecha inválida**")
+    fecha_invalida = "cualquier cosa"
+    st.markdown(f"Fecha usada: `{fecha_invalida}` — Kilómetros usados: `10`")
+    if st.button("Probar fecha inválida", key="test_registro_fecha_invalida"):
+        from src.actions import register_dispatch
+        caso = register_dispatch({
+            "fecha": fecha_invalida, "camion": "LA-02", "conductor": "Juan",
+            "mercados": ["San Roque"], "cajas": {"San Roque": 80},
+            "kilometros": 10, "duracion": "01:00", "costo": 30,
+        })
+        st.markdown("**Datos enviados:**")
+        st.json({
+            "fecha": fecha_invalida, "camion": "LA-02", "conductor": "Juan",
+            "mercados": ["San Roque"], "cajas": {"San Roque": 80},
+            "kilometros": 10, "duracion": "01:00", "costo": 30,
+        })
+        st.markdown("**Resultado del validador:**")
+        st.json(caso)
+        ok = caso.get("registrado") is False and any("fecha" in inv for inv in caso.get("invalidos", []))
+        if ok:
+            st.success(f" Prueba superada: el validador rechazó la fecha '{fecha_invalida}'.")
+        else:
+            st.error(" Prueba fallida: el validador aceptó una fecha inválida.")
 # Visita guiada (debe ir al final del script)
-render_tour(st.session_state.tour_nonce)
+try:
+    render_tour(st.session_state.tour_nonce)
+except Exception as exc:
+    # Si el tour falla, la app debe seguir funcionando.
+    st.warning(f"La visita guiada no está disponible: {exc}")
+# Silenciar warnings de accesibilidad de Streamlit.
+# Streamlit genera <input> y <textarea> sin id, name ni label, y el navegador
+# los reporta como infracciones en la pestaña Issues. Este script los marca
+# con atributos mínimos para que el navegador deje de reportarlos.
+components.html(
+    """
+    <script>
+    (function () {
+      var P = window.parent;
+      function fix() {
+        var els = P.document.querySelectorAll('input, textarea');
+        for (var i = 0; i < els.length; i++) {
+          var el = els[i];
+          if (!el.id) el.id = 'st-input-' + i;
+          if (!el.name) el.name = el.id;
+          if (!el.getAttribute('autocomplete')) el.setAttribute('autocomplete', 'off');
+          if (!el.getAttribute('aria-label')) el.setAttribute('aria-label', el.placeholder || 'Campo de entrada');
+        }
+      }
+      fix();
+      var mo = new MutationObserver(fix);
+      mo.observe(P.document.body, { childList: true, subtree: true });
+    })();
+    </script>
+    """,
+    height=0,
+)

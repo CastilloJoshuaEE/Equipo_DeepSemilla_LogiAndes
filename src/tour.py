@@ -38,6 +38,7 @@ TOUR_CONFIG = {
 #   selector: selector CSS del elemento a resaltar (opcional)
 #   contains: filtra los elementos del selector por el texto que contienen
 #   sidebar:  True si el elemento vive en el sidebar (se intenta abrirlo)
+#   optional: True si el paso se puede saltar cuando el elemento no aparece
 # Un paso sin selector se muestra centrado (bienvenida / cierre).
 # ---------------------------------------------------------------------------
 TOUR_STEPS = [
@@ -56,12 +57,28 @@ TOUR_STEPS = [
         "sidebar": True,
     },
     {
+        "title": "Bases listas",
+        "text": "Cuando veas este mensaje, las colecciones Chroma están listas. "
+                "Ya puedes usar el asistente, la lectura de nota y la planificación "
+                "directa sin volver a construirlas.",
+        # st.status no genera un stAlert, así que buscamos el mensaje por texto
+        # en cualquier elemento del sidebar. Si no aparece, el paso se salta.
+        "selector": '[data-testid="stSidebar"]',
+        "contains": "Bases listas",
+        "sidebar": True,
+        "optional": True,
+    },
+    {
         "title": "Escenario de demostración",
         "text": "Aquí tienes un mensaje listo para copiar (icono de copiar a la "
                 "derecha) y pegar en el asistente. Reproduce el caso completo: "
                 "350 cajas, camión LA-02 y entrega urgente en San Roque.",
+        # Buscamos el expander por su texto, no por posición, para que funcione
+        # aunque el mensaje "Bases listas" haya desplazado el layout.
         "selector": '[data-testid="stSidebar"] [data-testid="stExpander"]',
+        "contains": "Escenario de demostración",
         "sidebar": True,
+        "optional": True,
     },
     {
         "title": "2. Habla con el asistente",
@@ -97,9 +114,9 @@ TOUR_STEPS = [
     },
     {
         "title": "5. Pruebas de control",
-        "text": "Casos para la demo: consulta sin respaldo documental, registro "
+        "text": "Casos de prueba para la demo: consulta sin respaldo documental, registro "
                 "sin conductor y consulta normativa. Ejecútalos para ver cómo "
-                "responde el sistema cuando faltan datos.",
+                "responde el sistema cuando faltan datos y más.",
         "tab": "Pruebas de control",
         "selector": "button",
         "contains": "Ejecutar prueba RAG",
@@ -245,6 +262,15 @@ _TOUR_JS = r"""
       if (txt != null) e.textContent = txt;
       return e;
     }
+    
+    var closeBtn = el('button', 'lg-close', '\u00D7');
+    closeBtn.setAttribute('aria-label', 'Cerrar visita guiada');
+    closeBtn.style.cssText = 'position:absolute;top:8px;right:8px;width:28px;height:28px;' +
+                             'border-radius:50%;background:transparent;color:#0A1551;' +
+                             'font-size:20px;line-height:1;padding:0;cursor:pointer;';
+    closeBtn.onclick = finish;
+    c.appendChild(closeBtn);
+
     c.appendChild(el('div', 'lg-n', (ST.idx + 1) + ' / ' + STEPS.length));
     c.appendChild(el('h3', 'lg-t', step.title));
     c.appendChild(el('p', 'lg-x', step.text));
@@ -265,11 +291,23 @@ _TOUR_JS = r"""
     if (step.tab) openTab(step.tab);
     render();
     place(false);
-    // Streamlit tarda un momento en pintar la pestaña / el sidebar.
+    // Esperar a que Streamlit pinte el elemento del paso. Si es opcional y no
+    // aparece tras N intentos, saltar al siguiente paso en lugar de bloquear.
     var tries = 0;
+    var maxTries = step.optional ? 15 : 30;
     (function wait() {
       tries++;
-      if (!step.selector || currentTarget() || tries > 12) { place(true); return; }
+      if (!step.selector) { place(true); return; }
+      if (currentTarget()) { place(true); return; }
+      if (tries >= maxTries) {
+        if (step.optional) {
+          // Paso opcional que no apareció: saltar al siguiente.
+          if (ST.idx < STEPS.length - 1) { go(ST.idx + 1); return; }
+        }
+        // Si no es opcional, mostrar el paso centrado sin resaltado.
+        place(true);
+        return;
+      }
       setTimeout(wait, 150);
     })();
   }
@@ -298,11 +336,12 @@ _TOUR_JS = r"""
     window.removeEventListener('resize', onResize);
     window.removeEventListener('keydown', onKey, true);
     ['lg-tour-block', 'lg-tour-spot', 'lg-tour-card', 'lg-tour-style'].forEach(function (id) {
-      var n = document.getElementById(id); if (n) n.remove();
+      var n = document.getElementById(id);
+      if (n) { try { n.remove(); } catch (e) {} }
     });
     ST.ui = null;
     try { localStorage.setItem('lgTourDone', '1'); } catch (e) {}
-    openTab('Asistente');
+    try { openTab('Asistente'); } catch (e) {}
   }
 
   window.__lgTour = {
