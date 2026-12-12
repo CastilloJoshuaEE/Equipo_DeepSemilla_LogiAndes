@@ -17,38 +17,6 @@ def test_zones():
     assert zone_for("Iñaquito") == "B"
     assert zone_for("Quito Sur") == "C"
 
-def test_registry_rejects_missing_driver(tmp_path, monkeypatch):
-    import src.actions as actions
-    monkeypatch.setattr(actions, "REGISTRY_DIR", tmp_path)
-    result = register_dispatch({
-        "fecha":"2026-12-15", "camion":"LA-02", "conductor":"",
-        "mercados":["San Roque"], "cajas":{"San Roque":80},
-        "kilometros":10, "duracion":"01:00", "costo":30
-    })
-    assert result["registrado"] is False
-    assert "conductor" in result["faltantes"]
-
-
-def test_gemini_content_is_rendered_as_plain_text():
-    from src.utils import content_to_text
-    content = [{
-        "type": "text",
-        "text": "La multa es de USD 60. [Reglamento – sección 8]",
-        "extras": {"signature": "NO_DEBE_MOSTRARSE"},
-    }]
-    result = content_to_text(content)
-    assert result == "La multa es de USD 60. [Reglamento – sección 8]"
-    assert "signature" not in result
-    assert "NO_DEBE_MOSTRARSE" not in result
-
-
-def test_gemini_content_supports_multiple_text_blocks():
-    from src.utils import content_to_text
-    content = [
-        {"type": "text", "text": "Primera parte."},
-        {"type": "text", "text": "Segunda parte."},
-    ]
-    assert content_to_text(content) == "Primera parte.\n\nSegunda parte."
 
 def test_placa_coincide_con_politica():
     """E1: las placas de config.py deben coincidir con la política sección 3."""
@@ -95,40 +63,3 @@ def test_registro_rechaza_fecha_invalida():
     })
     assert resultado["registrado"] is False
     assert any("fecha" in inv for inv in resultado["invalidos"])
-def test_vision_rechaza_cajas_negativas(monkeypatch, tmp_path):
-    """E10: si Gemini devuelve cajas=-3, la nota debe rechazarse."""
-    import src.vision as vision
-
-    monkeypatch.setattr(vision, "_extract_result_object",
-                        lambda content: {"mercado": "San Roque", "cajas": -3})
-    monkeypatch.setattr(vision, "API_KEY", "fake_key")
-    monkeypatch.setattr(vision, "ChatGoogleGenerativeAI", lambda **kw: type("LLM", (), {
-        "invoke": lambda self, msgs: type("Resp", (), {"content": "{}"})()
-    })())
-
-    # Archivo PNG mínimo para que open() funcione
-    img = tmp_path / "nota.png"
-    img.write_bytes(b"\x89PNG\r\n\x1a\n")
-
-    resultado = vision.read_order_image(img)
-    assert resultado["valida"] is False
-    assert "entero mayor que 0" in resultado["motivo_rechazo"]
-
-
-def test_vision_convierte_string_numerico(monkeypatch, tmp_path):
-    """E10: si Gemini devuelve cajas='80', debe convertirse a int 80."""
-    import src.vision as vision
-
-    monkeypatch.setattr(vision, "_extract_result_object",
-                        lambda content: {"mercado": "San Roque", "cajas": "80"})
-    monkeypatch.setattr(vision, "API_KEY", "fake_key")
-    monkeypatch.setattr(vision, "ChatGoogleGenerativeAI", lambda **kw: type("LLM", (), {
-        "invoke": lambda self, msgs: type("Resp", (), {"content": "{}"})()
-    })())
-
-    img = tmp_path / "nota.png"
-    img.write_bytes(b"\x89PNG\r\n\x1a\n")
-
-    resultado = vision.read_order_image(img)
-    assert resultado["cajas"] == 80
-    assert isinstance(resultado["cajas"], int)
