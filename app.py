@@ -1,8 +1,10 @@
 import streamlit as st
+import streamlit.components.v1 as components
 from pathlib import Path
-import json, uuid
-from src.config import ROOT, IMAGE_FILE, VEHICLES
-from src.knowledge import build_vector_stores
+from datetime import datetime
+import json,re, uuid
+from src.config import ROOT, IMAGE_FILE, VEHICLES,OUTPUT_DIR
+from src.knowledge import build_vector_stores, parse_place_fiches, answer_policy
 from src.vision import read_order_image
 from src.agents import create_logiandes_agent
 from src.routing import calculate_dispatch
@@ -31,32 +33,161 @@ if "messages" not in st.session_state:
     st.session_state.messages = []
 if "agent" not in st.session_state:
     st.session_state.agent = None
-
+if "last_map_path" not in st.session_state:
+    # E7: ruta al último mapa generado. Se inicializa en None para que el
+    # bloque que guarda el mensaje del asistente no falle cuando el agente
+    # responde sin mapa (por ejemplo, en un resumen textual sin ruta).
+    st.session_state.last_map_path = None
 tab_chat, tab_image, tab_route, tab_tests = st.tabs([
     "Asistente", "Lectura de nota", "Planificación directa", "Pruebas de control"])
-
 with tab_chat:
+    
+    # 1. Renderizar el historial completo (mensajes anteriores)
+    
     for msg in st.session_state.messages:
         with st.chat_message(msg["role"]):
             st.markdown(msg["content"])
-    prompt = st.chat_input("Ej.: Planifica 350 cajas para San Roque, Central, Santa Clara e Iñaquito...")
-    if prompt:
-        st.session_state.messages.append({"role":"user","content":prompt})
-        with st.chat_message("user"): st.markdown(prompt)
+            if msg.get("mapa_html"):
+                try:
+                    mapa_path = Path(msg["mapa_html"])
+                    if mapa_path.exists():
+                        components.html(
+                            mapa_path.read_text(encoding="utf-8"),
+                            height=500,
+                            scrolling=True,
+                        )
+                except Exception as exc:
+                    st.warning(f"No se pudo cargar el mapa: {exc}")
+
+    
+    # 2. Entrada del chat (SIEMPRE al final, para que quede visible
+    #    después de cada respuesta y el usuario pueda seguir escribiendo)
+    
+    try:
+        entrada = st.chat_input(
+            "Ej.: Planifica 350 cajas para San Roque, Central, Santa Clara e Iñaquito. "
+            "También puedes adjuntar la nota de pedido.",
+            accept_file=True,
+            file_type=["png", "jpg", "jpeg"],
+        )
+        soporta_archivos = True
+    except TypeError:
+        entrada = st.chat_input(
+            "Ej.: Planifica 350 cajas para San Roque, Central, Santa Clara e Iñaquito."
+        )
+        soporta_archivos = False
+        st.caption("Tu versión de Streamlit no permite adjuntar archivos en el chat. "
+                   "Usa la pestaña 'Lectura de nota' para subir la imagen.")
+
+    
+    # 3. Procesar la entrada si el usuario envió algo
+    
+    if entrada:
+        # Normalizar la entrada: Streamlit devuelve un objeto con .text y .files
+        if soporta_archivos and not isinstance(entrada, str):
+            texto = entrada.text or ""
+            archivos = entrada.files or []
+        else:
+            texto = entrada if isinstance(entrada, str) else str(entrada)
+            archivos = []
+
+        # 4. Si hay imagen, procesarla con el agente multimodal
+        contexto_imagen = ""
+        if archivos:
+            try:
+                imagen = archivos[0]
+                temp_path = OUTPUT_DIR / f"upload_{datetime.now().strftime('%Y%m%d%H%M%S')}.png"
+                temp_path.parent.mkdir(exist_ok=True, parents=True)
+                temp_path.write_bytes(imagen.getvalue())
+
+                with st.spinner("Procesando imagen con Gemini Vision..."):
+                    resultado_vision = read_order_image(temp_path)
+
+                with st.chat_message("user"):
+                    st.markdown(texto or "(imagen adjunta)")
+                    st.json(resultado_vision)
+
+                contexto_imagen = (
+                    f"\n\n[Imagen procesada por Gemini Vision: "
+                    f"{json.dumps(resultado_vision, ensure_ascii=False)}]"
+                )
+
+                st.session_state.messages.append({
+                    "role": "user",
+                    "content": (texto or "(imagen adjunta)") +
+                               f"\n\n_Imagen procesada: mercado={resultado_vision.get('mercado')}, "
+                               f"cajas={resultado_vision.get('cajas')}_"
+                })
+            except Exception as exc:
+                st.error(f"No se pudo procesar la imagen: {exc}")
+                if texto:
+                    st.session_state.messages.append({"role": "user", "content": texto})
+        else:
+            st.session_state.messages.append({"role": "user", "content": texto})
+            with st.chat_message("user"):
+                st.markdown(texto)
+
+        # 5. Invocar al orquestador
         try:
             if st.session_state.agent is None:
                 st.session_state.agent = create_logiandes_agent()
+
+            consulta = texto + contexto_imagen
+            st.session_state.last_map_path = None
+
             with st.chat_message("assistant"):
                 with st.spinner("Consultando agentes especializados..."):
                     result = st.session_state.agent.invoke(
-                        {"messages":[{"role":"user","content":prompt}]},
-                        config={"configurable":{"thread_id":st.session_state.thread_id}})
+                        {"messages": [{"role": "user", "content": consulta}]},
+                        config={"configurable": {"thread_id": st.session_state.thread_id}},
+                    )
                     answer = content_to_text(result["messages"][-1].content)
+
+                # Detectar si la respuesta contiene un JSON con mapa_html
+                mapa_path_en_respuesta = None
+                try:
+                    data = json.loads(answer)
+                    if isinstance(data, dict) and "mapa_html" in data:
+                        mapa_path_en_respuesta = data["mapa_html"]
+                except (json.JSONDecodeError, TypeError):
+                    match = re.search(r'"mapa_html"\s*:\s*"([^"]+)"', answer)
+                    if match:
+                        mapa_path_en_respuesta = match.group(1)
+
                 st.markdown(answer)
-            st.session_state.messages.append({"role":"assistant","content":answer})
+
+                if mapa_path_en_respuesta:
+                    try:
+                        mapa_path = Path(mapa_path_en_respuesta)
+                        if mapa_path.exists():
+                            st.markdown("**Mapa del despacho:**")
+                            components.html(
+                                mapa_path.read_text(encoding="utf-8"),
+                                height=500,
+                                scrolling=True,
+                            )
+                            st.session_state.last_map_path = str(mapa_path)
+                        else:
+                            st.warning(f"El mapa existe en la respuesta pero no en disco: {mapa_path}")
+                    except Exception as exc:
+                        st.warning(f"No se pudo renderizar el mapa: {exc}")
+
+            st.session_state.messages.append({
+                "role": "assistant",
+                "content": answer,
+                "mapa_html": st.session_state.get("last_map_path"),
+            })
+
         except Exception as e:
             st.error(f"No se pudo procesar la consulta: {e}")
 
+        
+        # 6. Forzar un rerun para que Streamlit vuelva a dibujar la página
+        #    completa: historial actualizado + chat_input visible al final.
+        #    Sin esto, después de cada respuesta el chat_input puede
+        #    "desaparecer" hasta la siguiente interacción del usuario.
+        
+        st.rerun()
 with tab_image:
     st.subheader("Agente multimodal – nota de pedido")
     st.image(str(IMAGE_FILE), caption="Imagen original entregada por el semillero", width=650)
@@ -115,10 +246,25 @@ with tab_tests:
         try: st.markdown(__import__("src.knowledge", fromlist=["answer_policy"]).answer_policy("¿Cuál es el precio de la leche?"))
         except Exception as e: st.error(str(e))
     st.markdown("**2. Registro sin conductor**")
+    st.write("Datos enviados: fecha, camión, mercados, cajas, km, duración y costo. Falta el conductor.")
     if st.button("Probar registro incompleto"):
-        result = register_dispatch({"fecha":"2026-12-15","camion":"LA-02",
-            "conductor":"","mercados":["San Roque"],"cajas":{"San Roque":80},
-            "kilometros":12.5,"duracion":"01:30","costo":35.0})
+        datos_prueba = {
+            "fecha": "2026-12-15",
+            "camion": "LA-02",
+            "conductor": "",  # falta a propósito
+            "mercados": ["San Roque"],
+            "cajas": {"San Roque": 80},
+            "kilometros": 12.5,
+            "duracion": "01:30",
+            "costo": 35.0,
+        }
+        # Mostrar los datos parciales que SÍ llegaron
+        st.markdown("**Datos recibidos (sin conductor):**")
+        st.json({k: v for k, v in datos_prueba.items() if k != "conductor"})
+
+        # Ejecutar el validador y mostrar el resultado
+        result = register_dispatch(datos_prueba)
+        st.markdown("**Resultado del validador:**")
         st.json(result)
     st.markdown("**3. Consulta normativa**")
     q = st.text_input("Consulta sobre reglas internas", "¿Cuánto cuesta la multa por detenerse en doble fila en la Amazonas?")

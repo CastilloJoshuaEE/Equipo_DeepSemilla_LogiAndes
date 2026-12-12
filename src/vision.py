@@ -4,6 +4,7 @@ import ast
 import base64
 import json
 import re
+import unicodedata
 
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -11,6 +12,17 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from .config import API_KEY, LLM_MODEL, IMAGE_FILE
 from .utils import content_to_text
 
+def _norm(text):
+    """Normaliza a minúsculas sin tildes para comparar nombres de mercados.
+
+    E10: se usa para validar que el mercado extraído por Gemini exista en las
+    fichas oficiales. Así 'Inaquito' y 'Iñaquito' se consideran iguales.
+    """
+    if not text:
+        return ""
+    text = unicodedata.normalize("NFKD", text)
+    text = "".join(c for c in text if not unicodedata.combining(c))
+    return text.lower().strip()
 
 def _extract_result_object(content):
     """Convierte la respuesta de Gemini en un diccionario Python.
@@ -121,6 +133,56 @@ Reglas:
     ])
 
     result = _extract_result_object(response.content)
+   # E10: validación reforzada del resultado de visión
+    # 1. Normalizar cajas: si Gemini devolvió "80" como string, convertir a int.
+    #    Si devolvió "ochenta", rechazar con mensaje claro.
+    cajas = result.get("cajas")
+    if isinstance(cajas, str):
+        try:
+            cajas = int(cajas)
+            result["cajas"] = cajas
+        except ValueError:
+            result["valida"] = False
+            result["motivo_rechazo"] = (
+                f"La cantidad de cajas '{cajas}' no es un número entero."
+            )
+            return result
+
+    # 2. Si cajas no es None, debe ser un entero estrictamente positivo.
+    #    Se excluye bool porque isinstance(True, int) es True en Python.
+    if cajas is not None and (
+        not isinstance(cajas, int)
+        or isinstance(cajas, bool)
+        or cajas <= 0
+    ):
+        result["valida"] = False
+        result["motivo_rechazo"] = (
+            f"La cantidad de cajas debe ser un entero mayor que 0, recibido {cajas}."
+        )
+        return result
+
+    # 3. Validar que el mercado extraído exista en las fichas oficiales.
+    #    Se importa aquí para evitar dependencia circular (knowledge importa
+    #    config y utils, y vision ya importa config y utils).
+    if result.get("mercado"):
+        try:
+            from .knowledge import parse_place_fiches
+            nombres_validos = {_norm(p["Nombre"]) for p in parse_place_fiches()}
+            if _norm(result["mercado"]) not in nombres_validos:
+                result["valida"] = False
+                result["motivo_rechazo"] = (
+                    f"El mercado '{result['mercado']}' no existe en las fichas oficiales."
+                )
+                return result
+        except Exception as exc:
+            # Si parse_place_fiches falla, no bloqueamos la nota: solo
+            # registramos la advertencia en observaciones para que el
+            # orquestador pida confirmación manual.
+            result["observaciones"] = (
+                f"No se pudo validar el mercado contra las fichas: {exc}"
+            )
+
+    # 4. Validaciones finales: mercado y cajas son obligatorios.
     if not result.get("mercado") or result.get("cajas") is None:
         result["valida"] = False
         result["motivo_rechazo"] = "La nota debe incluir mercado y número de cajas."

@@ -13,7 +13,6 @@ La empresa y sus reglas son ficticias. Los mercados y sus coordenadas proceden d
 
 - Castillo Merejildo Joshúa Javier
 - Delgado Justin
-- Romero Joselyn
 - Empresa asignada: LogiAndes S.A. – Equipo 1
 
 ## 3. Arquitectura
@@ -161,3 +160,39 @@ Gemini puede entregar el contenido de una respuesta como una lista de bloques qu
 ### Mapa HTML y error 403 de OpenStreetMap
 
 El mapa de despachos se genera sin teselas externas (`tiles=None`). Las calles de fondo se dibujan a partir del grafo GraphML local incluido en `datos_mapa/`. Por tanto, el HTML no solicita mosaicos al servidor público de teselas de OpenStreetMap y evita el bloqueo HTTP 403 por uso de ese servicio. Se conserva la atribución a OpenStreetMap. El archivo HTML sigue necesitando conexión a Internet para cargar las bibliotecas JavaScript/CSS de Folium/Leaflet desde sus CDN, pero no para descargar el fondo cartográfico.
+
+
+## Experimentos de top_k y umbral de distancia
+
+Ejecutado con `python experimentos_rag.py` sobre la colección de normativa.
+
+### Precisión@k (consultas válidas)
+
+| k | Precisión |
+| - | ---------- |
+| 2 | 4/4 (100%) |
+| 4 | 4/4 (100%) |
+| 6 | 4/4 (100%) |
+
+**Decisión:** se elige `k=2` porque la precisión es la misma con los tres
+valores y reduce el contexto enviado al LLM (menor costo y latencia).
+
+### Consultas fuera de la base
+
+| Consulta                                | Distancia top-1 | ¿Supera el umbral (0.3583)? |
+| --------------------------------------- | --------------- | ---------------------------- |
+| ¿Cuál es el precio de la leche?       | 0.4715          | Sí                          |
+| ¿Cuántos empleados tiene LogiAndes?   | 0.2771          | No                           |
+| ¿Cuál es el horario de la cafetería? | 0.4366          | Sí                          |
+
+**Decisión:** se mantiene `MAX_DISTANCE = 0.75` en `answer_policy` porque el
+umbral de distancia no distingue todas las consultas fuera de la base
+(una de tres tiene distancia menor que el umbral sugerido de 0.3583). La
+decisión final la toma el LLM del paso de generación, que sí distingue
+cuando el contexto no responde a la pregunta.
+
+**Limitación conocida:** la consulta sobre horarios recupera la sección 7 en
+el top-1 cuando la esperada es la 4, aunque la 4 aparece en el top-2. Esto
+sugiere que el embedding no distingue bien entre "horarios" y "vías prohibidas"
+cuando ambas secciones mencionan "camión mediano" y "Centro Histórico". Se
+mitiga con `k=2`, que ya trae la sección correcta en el top-2.

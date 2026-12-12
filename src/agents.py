@@ -5,13 +5,11 @@ from langchain.agents import create_agent
 from langgraph.checkpoint.memory import InMemorySaver
 from langchain_core.tools import tool
 from langchain_google_genai import ChatGoogleGenerativeAI
-from .config import API_KEY, LLM_MODEL, VEHICLES
-from .knowledge import answer_policy, retrieve_places
+from .config import API_KEY, LLM_MODEL, VEHICLES, IMAGE_FILE
+from .knowledge import answer_policy, retrieve_places, parse_place_fiches
 from .routing import calcular_ruta_despacho
 from .actions import registrar_despacho
 from .vision import read_order_image
-from .config import IMAGE_FILE
-from .knowledge import parse_place_fiches
 
 # Ajustar con los experimentos de la sección 7, no son valores validados.
 AMBIGUITY_GAP = 0.08      # diferencia mínima entre los dos primeros resultados

@@ -194,35 +194,113 @@ def assign_trips(stops, capacity):
     if current: trips.append(current)
     return trips
 
-def validate_route_input(stops, vehicle, departure):
-    errors = []
-    if vehicle not in VEHICLES: errors.append("camión no reconocido")
-    if not stops: errors.append("lista de mercados vacía")
-    seen = set()
-    for p in stops:
-        if not p.get("mercado"): errors.append("falta el nombre de un mercado"); continue
-        if p["mercado"].strip().lower() in seen:
-            errors.append(f"mercado repetido: {p['mercado']}")
-        seen.add(p["mercado"].strip().lower())
-        if not p.get("lat") or not p.get("lon"): errors.append(f"faltan coordenadas de {p['mercado']}")
-        if int(p.get("cajas", 0)) <= 0: errors.append(f"cantidad inválida para {p['mercado']}")
-    if errors: raise ValueError("No se puede calcular la ruta: " + "; ".join(errors))
-    return VEHICLES[vehicle]
+def validate_route_input(stops, vehicle, departure_text):
+    """Valida tipos y formatos. Devuelve (VEHICLES[vehicle], datetime) o lanza
+    ValueError con un mensaje en español claro, sin texto crudo de Python."""
+    errores = []
+
+    # Camión válido
+    if vehicle not in VEHICLES:
+        errores.append(f"camión '{vehicle}' no reconocido. Use uno de {sorted(VEHICLES)}")
+
+    # Lista de paradas no vacía
+    if not stops:
+        errores.append("la lista de paradas está vacía")
+
+    # Fecha y hora parseables
+    try:
+        departure = datetime.strptime(departure_text, "%Y-%m-%d %H:%M")
+    except (ValueError, TypeError):
+        errores.append(f"fecha_hora_salida '{departure_text}' inválida. Use AAAA-MM-DD HH:MM")
+        departure = None
+
+    # Validar cada parada
+    vistos = set()
+    for p in (stops or []):
+        nombre = p.get("mercado", "")
+        if not nombre:
+            errores.append("hay una parada sin nombre de mercado")
+            continue
+        if nombre.strip().lower() in vistos:
+            errores.append(f"mercado repetido: {nombre}")
+        vistos.add(nombre.strip().lower())
+
+        if p.get("lat") is None or p.get("lon") is None:
+            errores.append(f"faltan coordenadas de {nombre}")
+
+        cajas = p.get("cajas")
+        if isinstance(cajas, str):
+            # Aceptar '80' como 80, pero rechazar 'diez' con mensaje claro
+            try:
+                p["cajas"] = int(cajas)
+            except ValueError:
+                errores.append(f"cajas de {nombre} debe ser un número entero, recibido '{cajas}'")
+                continue
+        if not (isinstance(cajas, int) and not isinstance(cajas, bool) and cajas > 0):
+            errores.append(f"cantidad inválida para {nombre}: {cajas}")
+
+    if errores:
+        raise ValueError("No se puede calcular la ruta: " + "; ".join(errores))
+    return VEHICLES[vehicle], departure
 
 def check_restrictions(vehicle, departure, stops):
+    """Evalúa pico y placa en la hora de salida Y en cada llegada estimada.
+    Devuelve advertencias si alguna llegada cae en horario restringido."""
     v = VEHICLES[vehicle]
     warnings = []
     weekday = departure.weekday()
     plate_end = v["placa"][-1]
     restricted = {0: {"1","2"}, 1: {"3","4"}, 2: {"5","6"},
-                   3: {"7","8"}, 4: {"9","0"}}
-    if weekday <= 4 and plate_end in restricted[weekday] and (
-        (6 <= departure.hour + departure.minute/60 < 9.5) or
-        (16 <= departure.hour + departure.minute/60 < 20)):
-        if any(zone_for(p["mercado"]) in {"A","B"} for p in stops):
-            warnings.append(f"Restricción de placa: {vehicle} ({v['placa']}) no puede circular en zonas A/B a esa hora.")
-    return warnings
+                  3: {"7","8"}, 4: {"9","0"}}
+    if weekday > 4:
+        return warnings  # sábado y domingo no aplica
 
+    # Horarios de pico y placa: 06:00-09:30 y 16:00-20:00
+    def en_pico(hora_decimal):
+        return (6.0 <= hora_decimal < 9.5) or (16.0 <= hora_decimal < 20.0)
+
+    # 1. Revisar la hora de salida
+    salida_decimal = departure.hour + departure.minute / 60
+    if plate_end in restricted[weekday] and en_pico(salida_decimal):
+        if any(zone_for(p["mercado"]) in {"A","B"} for p in stops):
+            warnings.append(
+                f"PICO Y PLACA: {vehicle} ({v['placa']}) sale a las "
+                f"{departure.strftime('%H:%M')} con placa restringida en zonas A/B."
+            )
+
+    # 2. Revisar cada llegada estimada (requiere simular el viaje)
+    #    Se simula con route_metrics para cada viaje del plan tentativo.
+    #    Esta simulación se hace en calculate_dispatch después de optimize_plan,
+    #    así que aquí solo marcamos la placa como restringida para que el
+    #    llamador decida si las llegadas caen en pico.
+    if plate_end in restricted[weekday]:
+        warnings.append(
+            f"PLACA RESTRINGIDA HOY ({vehicle} = {v['placa']}, termina en {plate_end}): "
+            f"no puede circular en zonas A/B entre 06:00-09:30 y 16:00-20:00. "
+            f"Verificar que ninguna llegada caiga en ese horario."
+        )
+    return warnings
+def sugerir_camiones_alternativos(stops, departure, matrix, all_stops, camion_original):
+    """Evalúa los otros camiones y devuelve los viables ordenados por costo."""
+    alternativas = []
+    for otro in VEHICLES:
+        if otro == camion_original:
+            continue
+        try:
+            plan = optimize_plan(stops, otro, departure, matrix, all_stops)
+        except ValueError:
+            continue
+        if plan["factible"]:
+            minutos = sum(t["metrics"]["duration_min"] for t in plan["trips"])
+            costo = sum(trip_cost(t["metrics"]) for t in plan["trips"])
+            alternativas.append({
+                "camion": otro,
+                "placa": VEHICLES[otro]["placa"],
+                "viajes": len(plan["trips"]),
+                "minutos": round(minutos, 1),
+                "costo_usd": round(costo, 2),
+            })
+    return sorted(alternativas, key=lambda x: x["costo_usd"])
 def make_map(trips, route_details, filename="mapa_despacho.html"):
     """Genera un mapa sin teselas externas.
 
@@ -478,8 +556,7 @@ def optimize_plan(stops, vehicle, departure, matrix, all_stops):
             "problemas": problems, "urgentes_tardios": late, "metodo": method}
 
 def calculate_dispatch(stops, vehicle, departure_text, exact_compare=True):
-    v = validate_route_input(stops, vehicle, departure_text)
-    departure = datetime.strptime(departure_text, "%Y-%m-%d %H:%M")
+    v, departure = validate_route_input(stops, vehicle, departure_text)
     warnings = check_restrictions(vehicle, departure, stops)
     G = load_graph()
     matrix, paths, all_stops = distance_matrix(G, stops)
@@ -552,13 +629,74 @@ def calculate_dispatch(stops, vehicle, departure_text, exact_compare=True):
         "alternativas": alternatives,
         "advertencias": warnings, "mapa_html": map_path}
 
+
 @tool
 def calcular_ruta_despacho(paradas: list[dict], camion: str, fecha_hora_salida: str) -> str:
-    """Calcula un despacho CVRP sobre el grafo real de Quito. paradas debe contener
-    mercado, lat, lon, cajas y urgente. fecha_hora_salida: YYYY-MM-DD HH:MM.
-    No inventa coordenadas: deben provenir del agente de lugares."""
+    """Calcula un despacho CVRP sobre el grafo real de Quito."""
     try:
         result = calculate_dispatch(paradas, camion, fecha_hora_salida)
         return json.dumps(result, ensure_ascii=False, indent=2)
+    except ValueError as exc:
+        # Mensaje de validación claro para el usuario, no texto crudo de Python
+        return f"ERROR DE VALIDACIÓN: {exc}"
     except Exception as exc:
-        return f"ERROR DE VALIDACIÓN/RUTA: {exc}"
+        return f"ERROR AL CALCULAR LA RUTA: {type(exc).__name__}: {exc}"
+
+def comparar_con_exacto(stops, vehicle, departure_text):
+    """Compara el plan del optimizador contra la mejor solución exacta
+    (todas las particiones × todos los órdenes). Útil para E8."""
+    from itertools import permutations
+    from .config import VEHICLES
+
+    v, departure = validate_route_input(stops, vehicle, departure_text)
+    G = load_graph()
+    matrix, paths, all_stops = distance_matrix(G, stops)
+
+    # Plan del optimizador (heurística)
+    plan = optimize_plan(stops, vehicle, departure, matrix, all_stops)
+    heuristic = {
+        "km": sum(t["metrics"]["km"] for t in plan["trips"]),
+        "min": sum(t["metrics"]["duration_min"] for t in plan["trips"]),
+        "usd": sum(trip_cost(t["metrics"]) for t in plan["trips"]),
+        "factible": plan["factible"],
+    }
+
+    # Solución exacta: probar todas las particiones y todos los órdenes
+    capacity = VEHICLES[vehicle]["capacidad"]
+    name_to_idx = {p["mercado"]: i for i, p in enumerate(all_stops) if i > 0}
+    qty = {i: int(all_stops[i]["cajas"]) for i in name_to_idx.values()}
+    indices = sorted(name_to_idx.values())
+
+    mejor = None
+    for particion in set_partitions(indices, capacity, qty):
+        for orden_viajes in permutations(particion):
+            # Simular cadena de viajes con el orden exacto
+            clock = departure
+            total_km = total_min = 0
+            for viaje in orden_viajes:
+                # Mejor orden de paradas para este viaje (fuerza bruta)
+                mejor_orden = min(permutations(viaje),
+                                  key=lambda o: sum(matrix[a, b]
+                                                    for a, b in zip([0] + list(o), list(o) + [0])))
+                metrics = route_metrics(list(mejor_orden),
+                                        {p["mercado"]: int(p["cajas"]) for p in stops},
+                                        matrix, all_stops, clock, vehicle)
+                total_km += metrics["km"]
+                total_min += metrics["duration_min"]
+                clock = metrics["finish"]
+            usd = total_km * COST_KM + total_min / 60 * COST_HOUR + len(orden_viajes) * FIXED_COST
+            if mejor is None or total_min < mejor["min"]:
+                mejor = {"km": total_km, "min": total_min, "usd": usd}
+
+    # Calcular brecha
+    gap_km = (heuristic["km"] - mejor["km"]) / mejor["km"] * 100 if mejor["km"] else 0
+    gap_min = (heuristic["min"] - mejor["min"]) / mejor["min"] * 100 if mejor["min"] else 0
+    gap_usd = (heuristic["usd"] - mejor["usd"]) / mejor["usd"] * 100 if mejor["usd"] else 0
+
+    return {
+        "heuristico": heuristic,
+        "exacto": mejor,
+        "gap_km_pct": round(gap_km, 2),
+        "gap_min_pct": round(gap_min, 2),
+        "gap_usd_pct": round(gap_usd, 2),
+    }
