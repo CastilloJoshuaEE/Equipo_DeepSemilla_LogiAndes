@@ -3,7 +3,22 @@
 **Proyecto Final 2026 – Semillero de Inteligencia Artificial**
 Asistente conversacional para planificación y optimización de despachos de productos lácteos en Quito.
 
-## 1. Objetivo
+## Índice
+
+1. [Objetivo y alcance](#1-objetivo-y-alcance)
+2. [Integrantes](#2-integrantes)
+3. [Arquitectura y agentes](#3-arquitectura-y-agentes)
+4. [Algoritmo de rutas](#4-algoritmo-de-rutas)
+5. [Tecnologías](#5-tecnologías)
+6. [Instalación y configuración](#6-instalación-y-configuración)
+7. [Ejecución y documentación](#7-ejecución-y-documentación)
+8. [Escenario de demostración](#8-escenario-de-demostración)
+9. [Decisiones de RAG y experimentación](#9-decisiones-de-rag-y-experimentación)
+10. [Prompts y controles](#10-prompts-y-controles)
+11. [Limitaciones conocidas](#11-limitaciones-conocidas)
+12. [Seguridad y repositorio](#12-seguridad-y-repositorio)
+
+## 1. Objetivo y alcance
 
 Implementar un asistente con LangChain y Google Gemini que consulte las reglas internas de LogiAndes, identifique mercados a partir de lenguaje natural, planifique rutas sobre el grafo vial entregado y registre despachos con validación.
 
@@ -11,11 +26,13 @@ La empresa y sus reglas son ficticias. Los mercados y sus coordenadas proceden d
 
 ## 2. Integrantes
 
-- Castillo Merejildo Joshúa Javier
-- Delgado Justin
-- Empresa asignada: LogiAndes S.A. – Equipo 1
+- Castillo Merejildo Joshúa Javier.
+- Delgado Justin.
+- Empresa asignada: LogiAndes S.A. – Equipo 1.
 
-## 3. Arquitectura
+## 3. Arquitectura y agentes
+
+La aplicación utiliza Streamlit como interfaz y LangChain como orquestador. El orquestador coordina agentes especializados y herramientas independientes:
 
 ```mermaid
 flowchart TD
@@ -34,184 +51,150 @@ flowchart TD
     A --> T[registro_despachos.txt]
 ```
 
-### Agentes
+### Componentes principales
 
-1. **Normativa (RAG):** divide los dos documentos originales por secciones numeradas. Cada sección es un chunk independiente. Usa Gemini Embeddings y Chroma con distancia coseno. La respuesta se genera únicamente con los fragmentos recuperados y cita el archivo y sección.
-2. **Lugares:** crea un documento por ficha de mercado. `LATITUD` y `LONGITUD` no se embeben; se guardan en metadata para alimentar la herramienta de rutas y el mapa.
-3. **Rutas:** recibe mercados identificados, cantidades, urgencia, vehículo y hora. Obtiene nodos cercanos con `ox.distance.nearest_nodes`, calcula distancias mediante Dijkstra y resuelve el orden de visita con vecino más cercano + 2-opt. Cada viaje comienza y termina en la planta.
-4. **Multimodal:** Gemini Vision extrae mercado, comerciante, producto, cajas, urgencia y fecha de la nota.
-5. **Acción:** valida los ocho datos de la sección 10 de la política y solo entonces añade un registro JSON por línea al TXT.
-6. **Orquestador:** `create_agent`, Gemini y `InMemorySaver`, usando `thread_id` para conservar el contexto entre turnos.
+1. **Normativa (RAG):** divide los dos documentos originales por secciones numeradas. Cada sección se almacena como un chunk independiente. Utiliza Gemini Embeddings y Chroma con distancia coseno. Las respuestas se basan en los fragmentos recuperados y citan archivo y sección.
+2. **Lugares:** crea un documento por ficha de mercado. Las coordenadas `LATITUD` y `LONGITUD` se conservan en metadata, no en el texto embebido, para alimentar las rutas y el mapa.
+3. **Rutas:** recibe mercados identificados, cantidades, urgencia, vehículo y hora. Obtiene nodos cercanos con `ox.distance.nearest_nodes`, calcula distancias mediante Dijkstra y ordena las visitas con vecino más cercano y 2-opt. Cada viaje inicia y termina en la planta.
+4. **Multimodal:** Gemini Vision extrae mercado, comerciante, producto, cajas, urgencia y fecha de las notas de pedido.
+5. **Acción:** valida los ocho datos obligatorios de la sección 10 de la política y, únicamente si están completos, añade un registro JSON por línea al archivo TXT.
+6. **Orquestador:** utiliza `create_agent`, Gemini e `InMemorySaver`; `thread_id` conserva el contexto entre turnos durante la sesión.
 
 ## 4. Algoritmo de rutas
 
-El problema se modela como CVRP con una flota seleccionada y capacidad por viaje. La heurística:
+El problema se modela como un CVRP con flota seleccionada y capacidad por viaje. El proceso es:
 
-1. Ordena pedidos por urgencia, pertenencia a Zona A y cantidad descendente, según la política.
-2. Agrupa pedidos sin superar la capacidad del camión. Un pedido no se divide.
-3. Construye la matriz de distancias entre planta y mercados con Dijkstra sobre el grafo `.graphml`.
-4. Genera un orden inicial con vecino más cercano.
-5. Aplica 2-opt para reducir kilómetros.
-6. Calcula tiempos de circulación con las velocidades de planificación de la política, incorpora esperas para respetar ventanas de descarga de las zonas A/B y pico y placa, agrega tiempos de descarga (15 minutos + 1 minuto por cada 10 cajas), y calcula costos.
+1. Ordenar pedidos por urgencia, pertenencia a Zona A y cantidad descendente, según la política.
+2. Agrupar pedidos sin superar la capacidad del camión. Un pedido no se divide.
+3. Construir la matriz de distancias entre la planta y los mercados mediante Dijkstra sobre el grafo `.graphml`.
+4. Obtener un orden inicial con vecino más cercano.
+5. Aplicar 2-opt para intentar reducir los kilómetros.
+6. Calcular tiempos con las velocidades de planificación de la política, incorporar esperas por ventanas de descarga de zonas A/B y pico y placa, sumar tiempos de descarga y calcular costos.
 
-Costo: `km * 0.85 + horas_conductor * 6.50 + viajes * 12.00`.
+El tiempo de descarga es de 15 minutos más un minuto por cada diez cajas. El costo se calcula así:
 
-La comparación exacta se calcula por permutación para el orden de cada viaje cuando hay hasta ocho paradas. La comparación informa kilómetros de la heurística, kilómetros óptimos y brecha porcentual. La herramienta siempre usa la heurística para el mapa y la planificación final.
+`km * 0.85 + horas_conductor * 6.50 + viajes * 12.00`
 
-**Alcance de la aproximación:** las longitudes y caminos se obtienen del grafo vial. Las velocidades se aproximan por zona de destino conforme a la política interna; no se dispone de velocidades históricas por tramo. El horario de descarga de Zona A y las restricciones de placa se presentan como advertencias que deben validarse antes de ejecutar el despacho. El cálculo no reemplaza la verificación operativa del jefe de logística. La política no define tiempo de recarga, por lo que el prototipo asume cero minutos entre viajes; esta hipótesis debe explicarse en la exposición.
+Para viajes de hasta ocho paradas se calcula también el mejor orden mediante permutación exacta. Se informa la distancia de la heurística, la distancia óptima y la brecha porcentual. La planificación y el mapa utilizan siempre la ruta heurística.
 
-## 5. Stack
+**Alcance de la aproximación:** las longitudes y caminos proceden del grafo vial. Las velocidades se aproximan por zona de destino según la política interna; no existen velocidades históricas por tramo. Los horarios de descarga de Zona A y las restricciones de placa se muestran como advertencias que deben validarse antes de ejecutar el despacho. El cálculo no sustituye la verificación del jefe de logística. La política no define tiempo de recarga, por lo que el prototipo asume cero minutos entre viajes; esta hipótesis debe explicarse en la exposición.
 
-- Python 3.10+
-- LangChain 1.x (`create_agent`)
-- Google Gemini `gemini-3.1-flash-lite`
-- Google Embeddings `gemini-embedding-2-preview`
-- ChromaDB (colecciones separadas, métrica coseno)
-- OSMnx + NetworkX (Dijkstra)
-- Folium (mapa HTML)
-- Streamlit (interfaz)
+## 5. Tecnologías
 
-## 6. Instalación
+- Python 3.10 o superior.
+- LangChain 1.x (`create_agent`).
+- Google Gemini `gemini-3.1-flash-lite`.
+- Google Embeddings `gemini-embedding-2-preview`.
+- ChromaDB, con colecciones separadas y métrica coseno.
+- OSMnx y NetworkX para Dijkstra.
+- Folium para mapas HTML.
+- Streamlit para la interfaz.
+
+## 6. Instalación y configuración
+
+Crear y activar un entorno virtual:
 
 ```bash
 python -m venv .venv
-# Windows PowerShell:
+
+# Windows PowerShell
 .venv\Scripts\Activate.ps1
-# Linux/macOS:
+
+# Linux/macOS
 source .venv/bin/activate
 
 pip install -r requirements.txt
 ```
 
-Crear `.env` copiando `.env.example` y configurar:
+Crear el archivo `.env` a partir de `.env.example` y configurar la clave:
 
 ```env
 GOOGLE_API_KEY=TU_CLAVE_DE_GOOGLE_AI_STUDIO
 ```
 
-No subir `.env` al repositorio. La clave se obtiene en https://aistudio.google.com/apikey.
+La clave se obtiene en https://aistudio.google.com/apikey. No se debe subir el archivo `.env` al repositorio.
 
-## 7. Ejecución
+## 7. Ejecución y documentación
 
-Desde la carpeta raíz:
+Desde la carpeta raíz, iniciar la aplicación:
 
 ```bash
 streamlit run app.py
 ```
 
-Primero, desde la barra lateral, seleccionar **Construir / verificar bases vectoriales**. Esto crea las colecciones Chroma persistentes. Luego usar las pestañas Asistente, Lectura de nota y Planificación directa.
+Antes de consultar, seleccionar en la barra lateral **Construir / verificar bases vectoriales** para crear las colecciones Chroma persistentes. Después se pueden utilizar las pestañas Asistente, Lectura de nota y Planificación directa.
 
-Para una comprobación de terminal:
+Comprobación rápida de fichas desde la terminal:
 
 ```bash
 python -c "from src.knowledge import parse_place_fiches; print('Fichas:', len(parse_place_fiches()))"
 ```
 
-## Comando para generar la documentación
+Generación de documentación técnica con pdoc:
 
-Una vez que tengas todos los archivos con sus docstrings, ejecuta en la raíz del proyecto:
-
-**bash**
-
-```
+```bash
 pdoc src -o docs_html --docformat google
+```
+
+En Windows, abrir el resultado con:
+
+```bash
 start docs_html/index.html
 ```
 
-## 8. Escenario de demostración en el asistente conversacional
+## 8. Escenario de demostración
 
-Para la planificación, mantengamos confirmados los mercados San Roque, Mercado Central e Iñaquito. Respecto a Santa Clara, me refiero al mercado Santa Clara de Quito; si no se encuentra en la base de conocimiento, indícame qué dirección necesitas para identificarlo correctamente.
+Para la demostración conversacional con tres camiones en simultaneo se propone el siguiente escenario:
 
-Autorizo dividir las 350 cajas en dos viajes con el camión LA-02, respetando su capacidad máxima de 200 cajas por viaje. Prioriza la entrega urgente de 80 cajas en San Roque antes de las 08:00 y organiza las demás entregas optimizando la distancia y el tiempo de recorrido.
+> Planifica el despacho del martes 15 de diciembre de 2026 usando OBLIGATORIAMENTE los tres camiones: LA-01 (PBA-1234), LA-02 (PBC-5671) y LA-03 (PBD-9088).
+> PEDIDOS:
+>
+> - San Roque: 80 cajas, urgente antes de las 08:00.
+> - Central: 120 cajas.
+> - Iñaquito: 90 cajas.
+>   Total: 290 cajas. No inventes pedidos ni cantidades.
+>   VALIDA: ubicación, zona, coordenadas de cada mercado y de la planta, usando la base de conocimiento. No inventes ubicaciones.
+>   PARA CADA CAMIÓN verifica: capacidad, cajas asignadas, % ocupación, placa y último dígito, restricciones del martes 15/12/2026, restricciones de zona, horarios de circulación y descarga, tiempo de desplazamiento, hora de salida y llegada, distancia y costo.
+>   Los tres camiones deben tener cajas asignadas y ruta propia. Prohibido dejar un camión con cero cajas o sin recorrido.
+>   MUESTRA el mapa de Quito con las rutas de cada camión, un color distinto por vehículo, y el orden de las paradas.
+>   ANTES DE REGISTRAR: presenta el resumen con entregas planificadas y pendientes, y pide confirmación. NO registres hasta recibir autorización.
 
-La fecha de despacho será el 15/12/2026. Propón una hora de salida que permita cumplir con la entrega urgente.
+En el caso que todo esté en orden, continuar con el registro:
 
-Antes de autorizar el registro, necesito que revises y valides los resultados de la planificación. Recalcula y presenta un resumen corregido que distinga las entregas efectivamente planificadas de las que quedan pendientes. No registres todavía el despacho. Primero necesito validar los resultados y confirmar que se cumple la entrega
+> Confirmo, nombre del conductor del LA-01: JUAN GABRIEL. Del LA-02: GUSTAVO BELTRAN. Del LA-03: MAURICIO CORDOBA.
 
 ## 9. Decisiones de RAG y experimentación
 
-- Normativa: chunk por sección numerada, conservando nombre de archivo, número y título.
-- Lugares: un chunk por ficha; coordenadas en metadata.
-- Similitud: coseno.
-- `top_k` inicial de normativa: 4. Para el experimento de clase comparar `top_k=2`, `4` y `6`, registrar precisión de la sección recuperada, suficiencia del contexto y latencia.
-- Lugares: `top_k=5`, devolver candidatos y preguntar cuando los dos primeros tengan distancias vectoriales próximas.
-- Ejecutar `python experimentos_rag.py` para comparar recuperación normativa con `top_k=2`, `4` y `6` sobre tres consultas de control; registrar precisión, suficiencia y latencia observada.
-- Caso de fallo: consultar por un nombre coloquial, abreviado o con error ortográfico. Mitigación propuesta: normalización de texto, alias explícitos y confirmación de candidatos; no aceptar coordenadas inventadas.
+- **Normativa:** un chunk por sección numerada, conservando nombre de archivo, número y título.
+- **Lugares:** un chunk por ficha; coordenadas almacenadas en metadata.
+- **Similitud:** coseno.
+- **Normativa:** `top_k=4` como configuración inicial; el experimento de clase compara `top_k=2`, `4` y `6`, midiendo precisión, suficiencia del contexto y latencia.
+- **Lugares:** `top_k=5`; se presentan candidatos y se solicita confirmación cuando los dos primeros resultados tienen distancias vectoriales próximas.
+- **Experimento:** ejecutar `python experimentos_rag.py` para comparar la recuperación normativa con `top_k=2`, `4` y `6` sobre tres consultas de control.
+- **Fallos semánticos:** para nombres coloquiales, abreviados o con errores ortográficos se propone normalización, alias explícitos y confirmación de candidatos. Nunca se aceptan coordenadas inventadas.
 
 ## 10. Prompts y controles
 
-El system prompt establece rol, herramientas permitidas, formato JSON de paradas y prohibición de inventar distancias o reglas. La extracción multimodal solicita JSON y rechaza notas sin mercado o cantidad. Las herramientas validan cantidades, coordenadas, capacidad y datos de registro.
+El system prompt define el rol del asistente, las herramientas permitidas, el formato JSON de las paradas y la prohibición de inventar distancias o reglas. La extracción multimodal solicita JSON y rechaza notas sin mercado o cantidad. Las herramientas validan cantidades, coordenadas, capacidad y datos de registro.
 
-Casos a grabar:
+### Casos previstos para la grabación
 
-1. Multa de USD 60 por detenerse en doble fila en la Av. Amazonas: reglamento, sección 8.
-2. Precio de la leche: “No tengo esa información”.
-3. Mercado ambiguo “San…”: pedir precisión entre San Roque, San Francisco y San Juan.
-4. Registro sin conductor: devolver el dato faltante.
-5. LA-02 un lunes a las 07:00: comprobar la restricción por placa terminada en 1.
-6. LA-01 un martes a las 07:00: comprobar placa terminada en 4 conforme al escenario descrito.
+1. Consultar la multa de USD 60 por detenerse en doble fila en la avenida Amazonas: reglamento, sección 8.
+2. Preguntar el precio de la leche: responder «No tengo esa información».
+3. Consultar por el mercado ambiguo «San…»: pedir precisión entre San Roque, San Francisco y San Juan.
+4. Intentar registrar sin conductor: solicitar el dato faltante.
+5. Probar LA-02 un lunes a las 07:00: comprobar la restricción por placa terminada en 1.
+6. Probar LA-01 un martes a las 07:00: comprobar la placa terminada en 4 conforme al escenario descrito.
 
 ## 11. Limitaciones conocidas
 
-- Se requiere conexión a Internet para Gemini y la generación inicial de embeddings; el grafo local no requiere descarga adicional.
-- El cálculo de tiempo usa velocidades zonales simplificadas y no tráfico en tiempo real.
-- La planificación secuencial de viajes usa el mismo camión; la extensión de tres vehículos en paralelo queda como mejora.
-- El modelo debe confirmar datos extraídos de notas manuscritas antes de planificar.
-- La advertencia de horarios de Zona A debe contrastarse con la hora estimada de llegada de cada parada; el prototipo no autoriza automáticamente excepciones.
-- La memoria del orquestador es en memoria del proceso; se reinicia al cerrar la aplicación.
+- Se necesita Internet para Gemini y para generar los embeddings iniciales; el grafo local no requiere descarga adicional.
+- Los tiempos utilizan velocidades zonales simplificadas y no tráfico en tiempo real.
+- La planificación secuencial utiliza el mismo camión; la operación de tres vehículos en paralelo queda como mejora.
+- Los datos extraídos de notas manuscritas deben confirmarse con el usuario antes de planificar.
+- La advertencia de horarios de Zona A debe contrastarse con la llegada estimada de cada parada; el prototipo no autoriza excepciones automáticamente.
+- La memoria del orquestador reside en el proceso y se reinicia al cerrar la aplicación.
 
 ## 12. Seguridad y repositorio
 
-No incluir claves API, datos personales reales ni registros con información sensible. Los archivos `.env`, `.chroma`, `registros` y `salidas` están excluidos por `.gitignore`. Mantener intactos los documentos originales entregados por el docente.
-
-## Normalización de respuestas Gemini
-
-Gemini puede entregar el contenido de una respuesta como una lista de bloques que incluye texto y metadatos internos. El módulo `src/utils.py` extrae únicamente los bloques de texto antes de mostrarlos en Streamlit o devolverlos desde el agente RAG. Las firmas y los metadatos no se muestran al usuario.
-
-
-## Mapas de despacho
-
-Cada vez que se calcula una planificación, el sistema genera dos mapas HTML en la carpeta `salidas/`. Los dos muestran las mismas rutas, los mismos marcadores de paradas y el mismo marcador de la planta, pero se diferencian en el fondo y en el uso que se les da.
-
-El primero es el mapa con OpenStreetMap, que se guarda con un nombre como `mapa_despacho_osm_<sufijo>.html`. Este es el que se muestra dentro de la aplicación, en la pestaña de planificación directa y en el chat del asistente. Usa las teselas públicas de OpenStreetMap como fondo, así que necesita conexión a internet para que se vean las calles. Es el mapa que el usuario ve mientras interactúa con la app.
-
-El segundo es el mapa sin OpenStreetMap, que se guarda con un nombre como `mapa_despacho_<sufijo>.html`. Este es el que se descarga con el botón "Descargar mapa HTML (sin OpenStreetMap)". En lugar de usar teselas externas, dibuja las calles a partir del grafo vial local que viene incluido en `datos_mapa/`. Por eso funciona sin conexión a internet y no depende del servidor de teselas de OpenStreetMap, lo que evita el bloqueo HTTP 403 que ocurre cuando ese servidor recibe muchas solicitudes. Es el mapa que el usuario descarga para revisar o compartir después.
-
-Los dos archivos se generan en la misma llamada a `make_map`. Si la versión con OpenStreetMap falla por algún motivo, el sistema sigue generando la versión local y la app muestra esa. Si la versión local falla, el sistema intenta igual con la versión con OpenStreetMap. Si las dos fallan, el JSON del plan se muestra de todos modos con los viajes, los kilómetros, los minutos y los costos, y la app avisa que el mapa no se pudo generar.
-
-Cada planificación crea archivos nuevos con un sufijo aleatorio de ocho caracteres, por ejemplo `mapa_despacho_a1b2c3d4.html` y `mapa_despacho_osm_a1b2c3d4.html`. El sufijo se genera con `uuid.uuid4().hex[:8]` dentro de `make_map`. Esto evita que una planificación nueva sobrescriba los mapas de planificaciones anteriores y permite que el historial del chat siga mostrando el mapa correcto de cada mensaje, aunque se hayan generado varias rutas en la misma sesión.
-
-### Experimentos de top_k y umbral de distancia
-
-Ejecutado con `python experimentos_rag.py` sobre la colección de normativa.
-
-### Precisión@k (consultas válidas)
-
-| k | Precisión |
-| - | ---------- |
-| 2 | 4/4 (100%) |
-| 4 | 4/4 (100%) |
-| 6 | 4/4 (100%) |
-
-**Decisión:** se elige `k=2` porque la precisión es la misma con los tres
-valores y reduce el contexto enviado al LLM (menor costo y latencia).
-
-### Consultas fuera de la base
-
-| Consulta                                | Distancia top-1 | ¿Supera el umbral (0.3583)? |
-| --------------------------------------- | --------------- | ---------------------------- |
-| ¿Cuál es el precio de la leche?       | 0.4715          | Sí                          |
-| ¿Cuántos empleados tiene LogiAndes?   | 0.2771          | No                           |
-| ¿Cuál es el horario de la cafetería? | 0.4366          | Sí                          |
-
-**Decisión:** se mantiene `MAX_DISTANCE = 0.75` en `answer_policy` porque el
-umbral de distancia no distingue todas las consultas fuera de la base
-(una de tres tiene distancia menor que el umbral sugerido de 0.3583). La
-decisión final la toma el LLM del paso de generación, que sí distingue
-cuando el contexto no responde a la pregunta.
-
-**Limitación conocida:** la consulta sobre horarios recupera la sección 7 en
-el top-1 cuando la esperada es la 4, aunque la 4 aparece en el top-2. Esto
-sugiere que el embedding no distingue bien entre "horarios" y "vías prohibidas"
-cuando ambas secciones mencionan "camión mediano" y "Centro Histórico". Se
-mitiga con `k=2`, que ya trae la sección correcta en el top-2.
+No incluir claves API, datos personales reales ni registros sensibles. Los archivos `.env`, `.chroma`, `registros` y `salidas` están excluidos mediante `.gitignore`. Los documentos originales entregados por el docente deben mantenerse intactos.

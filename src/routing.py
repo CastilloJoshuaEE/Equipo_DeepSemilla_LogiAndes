@@ -702,26 +702,43 @@ def _add_routes_and_markers(m, G, trips, route_details, bounds, mode="osm"):
         icon=folium.Icon(color="black", icon="industry", prefix="fa"),
     ).add_to(m)
 
+    # Un color por camion (mismo esquema que el modo multi-camion).
+    colores_camion = {
+        "LA-01": "blue",
+        "LA-02": "green",
+        "LA-03": "purple",
+        "LA-04": "orange",
+        "LA-05": "red",
+    }
+
     # Rutas y marcadores de cada viaje.
     for t_index, (trip, detail) in enumerate(zip(trips, route_details)):
-        color = palette[t_index % len(palette)]
+        camion = detail.get("camion", "?")
+        # Mismo color por camion que en el modo multi-camion. Si no hay
+        # camion en el detalle, se cae a la paleta por viaje.
+        if camion in colores_camion:
+            color = colores_camion[camion]
+        else:
+            color = palette[t_index % len(palette)]
         coords = [
             (float(G.nodes[node]["y"]), float(G.nodes[node]["x"]))
             for node in detail["node_path"]
         ]
         folium.PolyLine(
             coords, color=color, weight=5, opacity=0.9,
-            tooltip=f"Viaje {t_index + 1}",
+            tooltip=f"{camion} - Viaje {t_index + 1}",
         ).add_to(m)
         for pos, place in enumerate(detail["ordered_stops"], start=1):
+            # Etiqueta "camion-posicion": "01-1", "02-1", ...
+            etiqueta = f"{camion.split('-')[-1]}-{pos}"
             folium.Marker(
                 [place["lat"], place["lon"]],
-                tooltip=f"Viaje {t_index + 1} - Parada {pos}: {place['mercado']}",
-                popup=f"{place['mercado']}<br>Cajas: {place['cajas']}",
+                tooltip=f"{camion} - PARADA: {place['mercado'].upper()}",
+                popup=f"{camion}<br>{place['mercado']}<br>Cajas: {place['cajas']}",
                 icon=folium.DivIcon(html=(
                     f'<div style="background:{color};color:white;border-radius:50%;'
-                    f'width:26px;height:26px;text-align:center;font-weight:bold;'
-                    f'line-height:26px">{pos}</div>'
+                    f'width:32px;height:32px;text-align:center;font-weight:bold;'
+                    f'font-size:11px;line-height:32px">{etiqueta}</div>'
                 )),
             ).add_to(m)
 
@@ -979,9 +996,9 @@ def optimize_plan(stops: list, vehicle: str, departure: datetime,
     return {"trips": trips, "key": key, "factible": not problems,
             "problemas": problems, "urgentes_tardios": late, "metodo": method}
 
-
 def calculate_dispatch(stops: list, vehicle: str, departure_text: str,
-                       exact_compare: bool = True) -> dict:
+                       exact_compare: bool = True,
+                       generar_mapa: bool = True) -> dict:
     """Calcula el plan completo de despacho para un camion.
 
     Args:
@@ -991,7 +1008,11 @@ def calculate_dispatch(stops: list, vehicle: str, departure_text: str,
         departure_text: Fecha y hora en formato AAAA-MM-DD HH:MM.
         exact_compare: Si es True, incluye una comparacion heuristica vs.
             exacto para cada viaje. Por defecto True.
-
+        generar_mapa: Si es True, genera el mapa individual del camion.
+            Si es False, no genera archivos en disco y deja `mapa_html`
+            y `mapa_osm_html` en None. Se usa False cuando el plan se
+            calcula como parte de una operacion de varios camiones y el
+            mapa se genera una sola vez al final con `make_map_multi`.
     Returns:
         Diccionario con el plan completo: `camion`, `placa`,
         `capacidad_por_viaje`, `demanda_total`, `numero_viajes`,
@@ -1042,6 +1063,7 @@ def calculate_dispatch(stops: list, vehicle: str, departure_text: str,
         route_details.append({
             "ordered_stops": ordered_stops,
             "node_path": full_path,
+            "camion": vehicle,
         })
         summaries.append({
             "viaje": t_idx,
@@ -1100,12 +1122,14 @@ def calculate_dispatch(stops: list, vehicle: str, departure_text: str,
             f"Urgentes entregados despues de las {URGENT_DEADLINE_HOUR:02d}:00: "
             + ", ".join(plan["urgentes_tardios"])
         )
-    try:
-        osm_path, local_path = make_map(trips, route_details)
-    except Exception as exc:
-        print(f"[calculate_dispatch] No se pudo generar el mapa: {exc}")
+    if generar_mapa:
+        try:
+            osm_path, local_path = make_map(trips, route_details)
+        except Exception as exc:
+            print(f"[calculate_dispatch] No se pudo generar el mapa: {exc}")
+            osm_path, local_path = None, None
+    else:
         osm_path, local_path = None, None
-
     return {
         "camion": vehicle,
         "placa": v["placa"],
@@ -1219,4 +1243,300 @@ def comparar_con_exacto(stops: list, vehicle: str,
         "gap_km_pct": round(gap_km, 2),
         "gap_min_pct": round(gap_min, 2),
         "gap_usd_pct": round(gap_usd, 2),
+    }
+def make_map_multi(trips_all, route_details_all, filename=None):
+    """Genera un solo mapa con todas las rutas y un color por camion.
+
+    Similar a ``make_map``, pero recibe ``route_details_all`` con el campo
+    ``camion`` en cada detalle para colorear las rutas de forma diferenciada.
+
+    Args:
+        trips_all: Lista plana de viajes (todas las rutas de todos los camiones).
+        route_details_all: Lista de detalles con ``ordered_stops``,
+            ``node_path`` y ``camion``.
+        filename: Nombre base opcional. Si es None, se genera un sufijo unico.
+
+    Returns:
+        Tupla ``(osm_path, local_path)`` con las rutas de los dos HTML.
+    """
+    import uuid
+
+    OUTPUT_DIR.mkdir(exist_ok=True, parents=True)
+
+    try:
+        G = load_graph()
+    except Exception as exc:
+        print(f"[make_map_multi] No se pudo cargar el grafo: {exc}")
+        return None, None
+
+    sufijo = uuid.uuid4().hex[:8]
+    if filename is None:
+        base_local = f"mapa_despacho_{sufijo}.html"
+        base_osm = f"mapa_despacho_osm_{sufijo}.html"
+    else:
+        stem = filename[:-5] if filename.lower().endswith(".html") else filename
+        base_local = f"{stem}_{sufijo}.html"
+        base_osm = f"{stem}_osm_{sufijo}.html"
+
+    all_lat = [float(PLANT["lat"])]
+    all_lon = [float(PLANT["lon"])]
+    for detail in route_details_all:
+        for node in detail["node_path"]:
+            all_lat.append(float(G.nodes[node]["y"]))
+            all_lon.append(float(G.nodes[node]["x"]))
+        for place in detail["ordered_stops"]:
+            all_lat.append(float(place["lat"]))
+            all_lon.append(float(place["lon"]))
+
+    lat_span = max(all_lat) - min(all_lat) if all_lat else 0
+    lon_span = max(all_lon) - min(all_lon) if all_lon else 0
+    pad_lat = max(0.004, lat_span * 0.08)
+    pad_lon = max(0.004, lon_span * 0.08)
+    min_lat, max_lat = min(all_lat) - pad_lat, max(all_lat) + pad_lat
+    min_lon, max_lon = min(all_lon) - pad_lon, max(all_lon) + pad_lon
+    center = [(min_lat + max_lat) / 2, (min_lon + max_lon) / 2]
+    bounds = (min_lat, min_lon, max_lat, max_lon)
+
+    osm_path = None
+    local_path = None
+
+    try:
+        m = folium.Map(location=center, zoom_start=13, tiles="OpenStreetMap",
+                       control_scale=True, prefer_canvas=True)
+        _add_routes_and_markers_multi(m, G, route_details_all, bounds, mode="osm")
+        osm_path = OUTPUT_DIR / base_osm
+        m.save(str(osm_path))
+        print(f"[make_map_multi] Mapa con OpenStreetMap generado: {osm_path}")
+    except Exception as exc:
+        print(f"[make_map_multi] Fallo el mapa con OpenStreetMap: {exc}")
+
+    try:
+        m = folium.Map(location=center, zoom_start=13, tiles=None,
+                       control_scale=True, prefer_canvas=True)
+        _add_routes_and_markers_multi(m, G, route_details_all, bounds, mode="local")
+        local_path = OUTPUT_DIR / base_local
+        m.save(str(local_path))
+        print(f"[make_map_multi] Mapa con grafo local generado: {local_path}")
+    except Exception as exc:
+        print(f"[make_map_multi] Fallo el mapa con grafo local: {exc}")
+
+    return (
+        str(osm_path) if osm_path and osm_path.exists() else None,
+        str(local_path) if local_path and local_path.exists() else None,
+    )
+
+
+def _add_routes_and_markers_multi(m, G, route_details_all, bounds, mode="osm"):
+    """Agrega al mapa todas las rutas con un color por camion."""
+    min_lat, min_lon, max_lat, max_lon = bounds
+    # Un color por camion (se asignan en orden de aparicion)
+    colores_camion = {
+        "LA-01": "blue",
+        "LA-02": "green",
+        "LA-03": "purple",
+        "LA-04": "orange",
+        "LA-05": "red",
+    }
+
+    # Fondo del grafo local si aplica
+    if mode == "local":
+        nodes_in_view = {
+            node for node, data in G.nodes(data=True)
+            if min_lat <= float(data.get("y", 999)) <= max_lat
+            and min_lon <= float(data.get("x", 999)) <= max_lon
+        }
+        road_features = []
+        seen_edges = set()
+        for u, v, data in G.edges(data=True):
+            if u not in nodes_in_view or v not in nodes_in_view:
+                continue
+            edge_key = (min(u, v), max(u, v))
+            if edge_key in seen_edges:
+                continue
+            seen_edges.add(edge_key)
+            geometry = data.get("geometry")
+            if geometry is not None and hasattr(geometry, "coords"):
+                coordinates = [[float(x), float(y)] for x, y in geometry.coords]
+            else:
+                coordinates = [
+                    [float(G.nodes[u]["x"]), float(G.nodes[u]["y"])],
+                    [float(G.nodes[v]["x"]), float(G.nodes[v]["y"])],
+                ]
+            if len(coordinates) >= 2:
+                road_features.append({
+                    "type": "Feature",
+                    "properties": {"tipo": "calle"},
+                    "geometry": {"type": "LineString", "coordinates": coordinates},
+                })
+        if road_features:
+            folium.GeoJson(
+                {"type": "FeatureCollection", "features": road_features},
+                name="Calles del grafo local",
+                style_function=lambda feature: {
+                    "color": "#aab4be", "weight": 1.2, "opacity": 0.75
+                },
+                control=True,
+            ).add_to(m)
+
+    # Marcador de la planta
+    folium.Marker(
+        [PLANT["lat"], PLANT["lon"]],
+        tooltip="Planta LogiAndes",
+        popup="Inicio y fin de los viajes",
+        icon=folium.Icon(color="black", icon="industry", prefix="fa"),
+    ).add_to(m)
+
+    # Una capa por camion, con color propio
+    for detail in route_details_all:
+        camion = detail.get("camion", "?")
+        color = colores_camion.get(camion, "gray")
+        coords = [
+            (float(G.nodes[node]["y"]), float(G.nodes[node]["x"]))
+            for node in detail["node_path"]
+        ]
+        folium.PolyLine(
+            coords, color=color, weight=5, opacity=0.9,
+            tooltip=f"{camion}",
+        ).add_to(m)
+        # Numeracion unica por camion: el marcador muestra el numero de
+        # parada dentro del camion y el identificador del camion, por
+        # ejemplo "LA-01-1", "LA-01-2", "LA-02-1". 
+        for pos, place in enumerate(detail["ordered_stops"], start=1):
+            etiqueta = f"{camion.split('-')[-1]}-{pos}"  # ej. "01-1", "02-1"
+            folium.Marker(
+                [place["lat"], place["lon"]],
+                tooltip=f"{camion} - Parada: {place['mercado']}",
+                popup=f"{camion}<br>{place['mercado']}<br>Cajas: {place['cajas']}",
+                icon=folium.DivIcon(html=(
+                    f'<div style="background:{color};color:white;border-radius:50%;'
+                    f'width:32px;height:32px;text-align:center;font-weight:bold;'
+                    f'font-size:11px;line-height:32px">{etiqueta}</div>'
+                )),
+            ).add_to(m)
+
+    if mode == "osm":
+        attribution_text = (
+            'Teselas: '
+            '<a href="https://www.openstreetmap.org/copyright" target="_blank">'
+            '&copy; OpenStreetMap contributors</a>'
+        )
+    else:
+        attribution_text = (
+            'Calles: '
+            '<a href="https://www.openstreetmap.org/copyright" target="_blank">'
+            '&copy; OpenStreetMap contributors</a> &middot; Grafo local del proyecto'
+        )
+    attribution = folium.Element(
+        f'<div style="position:fixed;bottom:8px;left:8px;z-index:9999;'
+        f'background:rgba(255,255,255,.92);padding:4px 7px;border:1px solid #bbb;'
+        f'font-size:11px">{attribution_text}</div>'
+    )
+    m.get_root().html.add_child(attribution)
+    folium.LayerControl(collapsed=False).add_to(m)
+    m.fit_bounds([[min_lat, min_lon], [max_lat, max_lon]])
+    
+def calculate_multiple_dispatches(camiones: list, departure_text: str) -> dict:
+    """Calcula el plan de varios camiones y genera un solo mapa con todas las rutas.
+
+    Cada camion se calcula por separado con ``calculate_dispatch``, pero el
+    mapa final se genera una sola vez con todas las rutas juntas, usando un
+    color distinto por camion. Asi el usuario ve un solo mapa con las tres
+    rutas en lugar de tres mapas separados.
+
+    Args:
+        camiones: Lista de diccionarios, cada uno con:
+            - ``camion``: identificador del camion (LA-01, LA-02, LA-03).
+            - ``paradas``: lista de paradas con mercado, lat, lon, cajas, urgente.
+        departure_text: Fecha y hora de salida en formato AAAA-MM-DD HH:MM.
+
+    Returns:
+        Diccionario con:
+        - ``camiones``: lista con el plan de cada camion (igual al retorno de
+          ``calculate_dispatch``, pero sin mapa individual).
+        - ``total_km``, ``total_minutos``, ``costo_total_usd``: totales sumados.
+        - ``mapa_html``: ruta al HTML con OSM (para mostrar en la app).
+        - ``mapa_osm_html``: alias de ``mapa_html`` para compatibilidad.
+        - ``mapa_local_html``: ruta al HTML sin OSM (para descargar).
+        - ``advertencias``: lista de advertencias globales.
+    """
+    if not camiones:
+        raise ValueError("Debe indicar al menos un camion.")
+
+    planes = []
+    route_details_all = []
+    trips_all = []
+    total_km = total_min = total_cost = 0.0
+    advertencias = []
+
+    for entrada in camiones:
+        camion = entrada.get("camion")
+        paradas = entrada.get("paradas") or []
+        if not camion or not paradas:
+            advertencias.append(
+                f"Se omitio un camion sin identificador o sin paradas."
+            )
+            continue
+        try:
+            plan = calculate_dispatch(paradas, camion, departure_text,
+                                      exact_compare=False,
+                                      generar_mapa=False)
+        except ValueError as exc:
+            advertencias.append(f"{camion}: {exc}")
+            continue
+        # Quitar las rutas de mapa del plan individual; el mapa se genera
+        # una sola vez al final con todas las rutas juntas.
+        plan.pop("mapa_html", None)
+        plan.pop("mapa_osm_html", None)
+        planes.append(plan)
+        total_km += plan.get("total_km", 0)
+        total_min += plan.get("total_minutos", 0)
+        total_cost += plan.get("costo_total_usd", 0)
+        advertencias.extend(plan.get("advertencias", []))
+
+        # Reconstruir los trips y route_details para el mapa unico.
+        # calculate_dispatch no expone estos objetos, asi que se recalculan
+        # a partir del plan y de la matriz de distancias.
+        try:
+            G = load_graph()
+            matrix, paths, all_stops = distance_matrix(G, paradas)
+            # Recalcular el plan optimizado para obtener trips y paths
+            from datetime import datetime
+            departure = datetime.strptime(departure_text, "%Y-%m-%d %H:%M")
+            plan_int = optimize_plan(paradas, camion, departure, matrix, all_stops)
+            for t in plan_int["trips"]:
+                order = t["order"]
+                ordered_stops = [all_stops[i] for i in order]
+                full_path = []
+                chain = [0] + order + [0]
+                for a, b in zip(chain, chain[1:]):
+                    segment = paths[a, b]
+                    full_path.extend(segment if not full_path else segment[1:])
+                trips_all.append([all_stops[i] for i in order])
+                route_details_all.append({
+                    "ordered_stops": ordered_stops,
+                    "node_path": full_path,
+                    "camion": camion,
+                })
+        except Exception as exc:
+            advertencias.append(f"{camion}: no se pudo reconstruir la ruta para el mapa: {exc}")
+
+    if not planes:
+        raise ValueError("Ningun camion pudo calcularse. " + " ".join(advertencias))
+
+    # Generar un solo mapa con todas las rutas juntas.
+    try:
+        osm_path, local_path = make_map_multi(trips_all, route_details_all)
+    except Exception as exc:
+        print(f"[calculate_multiple_dispatches] No se pudo generar el mapa: {exc}")
+        osm_path, local_path = None, None
+
+    return {
+        "camiones": planes,
+        "total_km": round(total_km, 2),
+        "total_minutos": round(total_min, 1),
+        "costo_total_usd": round(total_cost, 2),
+        "mapa_html": osm_path,
+        "mapa_osm_html": osm_path,
+        "mapa_local_html": local_path,
+        "advertencias": advertencias,
     }

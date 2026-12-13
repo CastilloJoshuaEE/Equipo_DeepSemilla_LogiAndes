@@ -96,7 +96,7 @@ consulta y conserva el contexto de la conversacion con <code>InMemorySaver</code
 </span><span id="L-18"><a href="#L-18"><span class="linenos"> 18</span></a><span class="kn">from</span><span class="w"> </span><span class="nn">.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">API_KEY</span><span class="p">,</span> <span class="n">LLM_MODEL</span><span class="p">,</span> <span class="n">VEHICLES</span><span class="p">,</span> <span class="n">IMAGE_FILE</span>
 </span><span id="L-19"><a href="#L-19"><span class="linenos"> 19</span></a><span class="kn">from</span><span class="w"> </span><span class="nn">.knowledge</span><span class="w"> </span><span class="kn">import</span> <span class="n">answer_policy</span><span class="p">,</span> <span class="n">retrieve_places</span><span class="p">,</span> <span class="n">parse_place_fiches</span>
 </span><span id="L-20"><a href="#L-20"><span class="linenos"> 20</span></a><span class="kn">from</span><span class="w"> </span><span class="nn">.routing</span><span class="w"> </span><span class="kn">import</span> <span class="n">calcular_ruta_despacho</span>
-</span><span id="L-21"><a href="#L-21"><span class="linenos"> 21</span></a><span class="kn">from</span><span class="w"> </span><span class="nn">.actions</span><span class="w"> </span><span class="kn">import</span> <span class="n">registrar_despacho</span>
+</span><span id="L-21"><a href="#L-21"><span class="linenos"> 21</span></a><span class="kn">from</span><span class="w"> </span><span class="nn">.actions</span><span class="w"> </span><span class="kn">import</span> <span class="n">calcular_rutas_multiples</span><span class="p">,</span> <span class="n">registrar_despacho</span>
 </span><span id="L-22"><a href="#L-22"><span class="linenos"> 22</span></a><span class="kn">from</span><span class="w"> </span><span class="nn">.vision</span><span class="w"> </span><span class="kn">import</span> <span class="n">read_order_image</span>
 </span><span id="L-23"><a href="#L-23"><span class="linenos"> 23</span></a>
 </span><span id="L-24"><a href="#L-24"><span class="linenos"> 24</span></a><span class="c1"># Umbrales de ambiguedad para la busqueda semantica de lugares.</span>
@@ -263,27 +263,43 @@ consulta y conserva el contexto de la conversacion con <code>InMemorySaver</code
 </span><span id="L-185"><a href="#L-185"><span class="linenos">185</span></a><span class="s2">REGLAS:</span>
 </span><span id="L-186"><a href="#L-186"><span class="linenos">186</span></a><span class="s2">- Nunca inventes distancias, coordenadas, costos, multas, horarios o reglas.</span>
 </span><span id="L-187"><a href="#L-187"><span class="linenos">187</span></a><span class="s2">- Para normativa usa consultar_normativa y cita documento/seccion.</span>
-</span><span id="L-188"><a href="#L-188"><span class="linenos">188</span></a><span class="s2">- Para notas de pedido usa leer_nota_pedido_de_prueba cuando el usuario indique que adjunta la imagen de prueba; verifica el resultado con el usuario.</span>
-</span><span id="L-189"><a href="#L-189"><span class="linenos">189</span></a><span class="s2">- Para cada mercado usa buscar_mercados; si hay ambiguedad, pregunta antes de calcular.</span>
-</span><span id="L-190"><a href="#L-190"><span class="linenos">190</span></a><span class="s2">- Para rutas llama siempre calcular_ruta_despacho. Nunca calcules rutas mentalmente.</span>
-</span><span id="L-191"><a href="#L-191"><span class="linenos">191</span></a><span class="s2">- Pide los datos faltantes en varios turnos y conserva el contexto.</span>
-</span><span id="L-192"><a href="#L-192"><span class="linenos">192</span></a><span class="s2">- Verifica capacidad, horarios, restricciones y advertencias que devuelve la tool.</span>
-</span><span id="L-193"><a href="#L-193"><span class="linenos">193</span></a><span class="s2">- Antes de registrar pide confirmacion explicita y nombre del conductor.</span>
-</span><span id="L-194"><a href="#L-194"><span class="linenos">194</span></a><span class="s2">- Registra solo con todos los campos obligatorios mediante registrar_despacho.</span>
-</span><span id="L-195"><a href="#L-195"><span class="linenos">195</span></a><span class="s2">- Si no hay evidencia documental responde: No tengo esa informacion.</span>
-</span><span id="L-196"><a href="#L-196"><span class="linenos">196</span></a><span class="s2">- No confundas reglas ficticias internas con normativa municipal real.</span>
-</span><span id="L-197"><a href="#L-197"><span class="linenos">197</span></a><span class="s2">FORMATO PARA EXTRAER PARADAS (JSON):</span>
-</span><span id="L-198"><a href="#L-198"><span class="linenos">198</span></a><span class="s2">{&quot;mercado&quot;:&quot;nombre oficial&quot;,&quot;cajas&quot;:80,&quot;urgente&quot;:true,&quot;lat&quot;:-0.219085,&quot;lon&quot;:-78.521437}</span>
-</span><span id="L-199"><a href="#L-199"><span class="linenos">199</span></a><span class="s2">Ejemplo: &quot;San Roque, 80 cajas urgentes&quot; -&gt; objeto de parada con coordenadas unicamente despues de consultar buscar_mercados.</span>
-</span><span id="L-200"><a href="#L-200"><span class="linenos">200</span></a><span class="s2">Habla en espanol claro y profesional.&quot;&quot;&quot;</span>
-</span><span id="L-201"><a href="#L-201"><span class="linenos">201</span></a>    <span class="k">return</span> <span class="n">create_agent</span><span class="p">(</span>
-</span><span id="L-202"><a href="#L-202"><span class="linenos">202</span></a>        <span class="n">model</span><span class="o">=</span><span class="n">llm</span><span class="p">,</span>
-</span><span id="L-203"><a href="#L-203"><span class="linenos">203</span></a>        <span class="n">tools</span><span class="o">=</span><span class="p">[</span><span class="n">consultar_normativa</span><span class="p">,</span> <span class="n">buscar_mercados</span><span class="p">,</span>
-</span><span id="L-204"><a href="#L-204"><span class="linenos">204</span></a>               <span class="n">calcular_ruta_despacho</span><span class="p">,</span> <span class="n">registrar_despacho</span><span class="p">,</span>
-</span><span id="L-205"><a href="#L-205"><span class="linenos">205</span></a>               <span class="n">leer_nota_pedido_de_prueba</span><span class="p">],</span>
-</span><span id="L-206"><a href="#L-206"><span class="linenos">206</span></a>        <span class="n">system_prompt</span><span class="o">=</span><span class="n">system</span><span class="p">,</span>
-</span><span id="L-207"><a href="#L-207"><span class="linenos">207</span></a>        <span class="n">checkpointer</span><span class="o">=</span><span class="n">InMemorySaver</span><span class="p">(),</span>
-</span><span id="L-208"><a href="#L-208"><span class="linenos">208</span></a>    <span class="p">)</span>
+</span><span id="L-188"><a href="#L-188"><span class="linenos">188</span></a><span class="s2">- Para notas de pedido usa leer_nota_pedido_de_prueba cuando el usuario indique</span>
+</span><span id="L-189"><a href="#L-189"><span class="linenos">189</span></a><span class="s2">  que adjunta la imagen de prueba; verifica el resultado con el usuario.</span>
+</span><span id="L-190"><a href="#L-190"><span class="linenos">190</span></a><span class="s2">- Para cada mercado usa buscar_mercados; si hay ambiguedad, pregunta antes</span>
+</span><span id="L-191"><a href="#L-191"><span class="linenos">191</span></a><span class="s2">  de calcular.</span>
+</span><span id="L-192"><a href="#L-192"><span class="linenos">192</span></a><span class="s2">- Para UN SOLO camion usa calcular_ruta_despacho.</span>
+</span><span id="L-193"><a href="#L-193"><span class="linenos">193</span></a><span class="s2">- Para DOS O MAS camiones en la misma peticion usa calcular_rutas_multiples.</span>
+</span><span id="L-194"><a href="#L-194"><span class="linenos">194</span></a><span class="s2">  Esta tool genera UN SOLO mapa con todas las rutas en colores distintos.</span>
+</span><span id="L-195"><a href="#L-195"><span class="linenos">195</span></a><span class="s2">  No llames a calcular_ruta_despacho varias veces para varios camiones.</span>
+</span><span id="L-196"><a href="#L-196"><span class="linenos">196</span></a><span class="s2">- REGLA CRITICA: si el usuario pide planificar con dos o mas camiones en la</span>
+</span><span id="L-197"><a href="#L-197"><span class="linenos">197</span></a><span class="s2">  misma peticion, NUNCA llames a calcular_ruta_despacho. NUNCA generes un</span>
+</span><span id="L-198"><a href="#L-198"><span class="linenos">198</span></a><span class="s2">  mapa por cada camion. SIEMPRE usa calcular_rutas_multiples, que genera</span>
+</span><span id="L-199"><a href="#L-199"><span class="linenos">199</span></a><span class="s2">  un solo mapa con todas las rutas juntas. Si por error llamaste a</span>
+</span><span id="L-200"><a href="#L-200"><span class="linenos">200</span></a><span class="s2">  calcular_ruta_despacho varias veces, detente, descarta esos resultados</span>
+</span><span id="L-201"><a href="#L-201"><span class="linenos">201</span></a><span class="s2">  y vuelve a llamar a calcular_rutas_multiples.</span>
+</span><span id="L-202"><a href="#L-202"><span class="linenos">202</span></a><span class="s2">- Si el usuario pide un mapa por separado para cada camion, usa</span>
+</span><span id="L-203"><a href="#L-203"><span class="linenos">203</span></a><span class="s2">  calcular_ruta_despacho una vez por camion y avisa que se generan mapas</span>
+</span><span id="L-204"><a href="#L-204"><span class="linenos">204</span></a><span class="s2">  individuales. Si no lo pide explicitamente, asume que quiere un solo mapa</span>
+</span><span id="L-205"><a href="#L-205"><span class="linenos">205</span></a><span class="s2">  con todas las rutas.</span>
+</span><span id="L-206"><a href="#L-206"><span class="linenos">206</span></a><span class="s2">- Pide los datos faltantes en varios turnos y conserva el contexto.</span>
+</span><span id="L-207"><a href="#L-207"><span class="linenos">207</span></a><span class="s2">- Verifica capacidad, horarios, restricciones y advertencias que devuelve</span>
+</span><span id="L-208"><a href="#L-208"><span class="linenos">208</span></a><span class="s2">  la tool.</span>
+</span><span id="L-209"><a href="#L-209"><span class="linenos">209</span></a><span class="s2">- Antes de registrar pide confirmacion explicita y nombre del conductor.</span>
+</span><span id="L-210"><a href="#L-210"><span class="linenos">210</span></a><span class="s2">- Registra solo con todos los campos obligatorios mediante registrar_despacho.</span>
+</span><span id="L-211"><a href="#L-211"><span class="linenos">211</span></a><span class="s2">- Si no hay evidencia documental responde: No tengo esa informacion.</span>
+</span><span id="L-212"><a href="#L-212"><span class="linenos">212</span></a><span class="s2">- No confundas reglas ficticias locales con normativa municipal real.</span>
+</span><span id="L-213"><a href="#L-213"><span class="linenos">213</span></a><span class="s2">FORMATO PARA EXTRAER PARADAS (JSON):</span>
+</span><span id="L-214"><a href="#L-214"><span class="linenos">214</span></a><span class="s2">{&quot;mercado&quot;:&quot;nombre oficial&quot;,&quot;cajas&quot;:80,&quot;urgente&quot;:true,&quot;lat&quot;:-0.219085,&quot;lon&quot;:-78.521437}</span>
+</span><span id="L-215"><a href="#L-215"><span class="linenos">215</span></a><span class="s2">Ejemplo: &quot;San Roque, 80 cajas urgentes&quot; -&gt; objeto de parada con coordenadas unicamente despues de consultar buscar_mercados.</span>
+</span><span id="L-216"><a href="#L-216"><span class="linenos">216</span></a><span class="s2">Habla en espanol claro y profesional.&quot;&quot;&quot;</span>
+</span><span id="L-217"><a href="#L-217"><span class="linenos">217</span></a>    <span class="k">return</span> <span class="n">create_agent</span><span class="p">(</span>
+</span><span id="L-218"><a href="#L-218"><span class="linenos">218</span></a>        <span class="n">model</span><span class="o">=</span><span class="n">llm</span><span class="p">,</span>
+</span><span id="L-219"><a href="#L-219"><span class="linenos">219</span></a>        <span class="n">tools</span><span class="o">=</span><span class="p">[</span><span class="n">consultar_normativa</span><span class="p">,</span> <span class="n">buscar_mercados</span><span class="p">,</span>
+</span><span id="L-220"><a href="#L-220"><span class="linenos">220</span></a>               <span class="n">calcular_ruta_despacho</span><span class="p">,</span><span class="n">calcular_rutas_multiples</span><span class="p">,</span> <span class="n">registrar_despacho</span><span class="p">,</span>
+</span><span id="L-221"><a href="#L-221"><span class="linenos">221</span></a>               <span class="n">leer_nota_pedido_de_prueba</span><span class="p">],</span>
+</span><span id="L-222"><a href="#L-222"><span class="linenos">222</span></a>        <span class="n">system_prompt</span><span class="o">=</span><span class="n">system</span><span class="p">,</span>
+</span><span id="L-223"><a href="#L-223"><span class="linenos">223</span></a>        <span class="n">checkpointer</span><span class="o">=</span><span class="n">InMemorySaver</span><span class="p">(),</span>
+</span><span id="L-224"><a href="#L-224"><span class="linenos">224</span></a>    <span class="p">)</span>
 </span></pre></div>
 
 
@@ -443,27 +459,43 @@ oficial, sin tildes ni mayusculas).</li>
 </span><span id="create_logiandes_agent-186"><a href="#create_logiandes_agent-186"><span class="linenos">186</span></a><span class="s2">REGLAS:</span>
 </span><span id="create_logiandes_agent-187"><a href="#create_logiandes_agent-187"><span class="linenos">187</span></a><span class="s2">- Nunca inventes distancias, coordenadas, costos, multas, horarios o reglas.</span>
 </span><span id="create_logiandes_agent-188"><a href="#create_logiandes_agent-188"><span class="linenos">188</span></a><span class="s2">- Para normativa usa consultar_normativa y cita documento/seccion.</span>
-</span><span id="create_logiandes_agent-189"><a href="#create_logiandes_agent-189"><span class="linenos">189</span></a><span class="s2">- Para notas de pedido usa leer_nota_pedido_de_prueba cuando el usuario indique que adjunta la imagen de prueba; verifica el resultado con el usuario.</span>
-</span><span id="create_logiandes_agent-190"><a href="#create_logiandes_agent-190"><span class="linenos">190</span></a><span class="s2">- Para cada mercado usa buscar_mercados; si hay ambiguedad, pregunta antes de calcular.</span>
-</span><span id="create_logiandes_agent-191"><a href="#create_logiandes_agent-191"><span class="linenos">191</span></a><span class="s2">- Para rutas llama siempre calcular_ruta_despacho. Nunca calcules rutas mentalmente.</span>
-</span><span id="create_logiandes_agent-192"><a href="#create_logiandes_agent-192"><span class="linenos">192</span></a><span class="s2">- Pide los datos faltantes en varios turnos y conserva el contexto.</span>
-</span><span id="create_logiandes_agent-193"><a href="#create_logiandes_agent-193"><span class="linenos">193</span></a><span class="s2">- Verifica capacidad, horarios, restricciones y advertencias que devuelve la tool.</span>
-</span><span id="create_logiandes_agent-194"><a href="#create_logiandes_agent-194"><span class="linenos">194</span></a><span class="s2">- Antes de registrar pide confirmacion explicita y nombre del conductor.</span>
-</span><span id="create_logiandes_agent-195"><a href="#create_logiandes_agent-195"><span class="linenos">195</span></a><span class="s2">- Registra solo con todos los campos obligatorios mediante registrar_despacho.</span>
-</span><span id="create_logiandes_agent-196"><a href="#create_logiandes_agent-196"><span class="linenos">196</span></a><span class="s2">- Si no hay evidencia documental responde: No tengo esa informacion.</span>
-</span><span id="create_logiandes_agent-197"><a href="#create_logiandes_agent-197"><span class="linenos">197</span></a><span class="s2">- No confundas reglas ficticias internas con normativa municipal real.</span>
-</span><span id="create_logiandes_agent-198"><a href="#create_logiandes_agent-198"><span class="linenos">198</span></a><span class="s2">FORMATO PARA EXTRAER PARADAS (JSON):</span>
-</span><span id="create_logiandes_agent-199"><a href="#create_logiandes_agent-199"><span class="linenos">199</span></a><span class="s2">{&quot;mercado&quot;:&quot;nombre oficial&quot;,&quot;cajas&quot;:80,&quot;urgente&quot;:true,&quot;lat&quot;:-0.219085,&quot;lon&quot;:-78.521437}</span>
-</span><span id="create_logiandes_agent-200"><a href="#create_logiandes_agent-200"><span class="linenos">200</span></a><span class="s2">Ejemplo: &quot;San Roque, 80 cajas urgentes&quot; -&gt; objeto de parada con coordenadas unicamente despues de consultar buscar_mercados.</span>
-</span><span id="create_logiandes_agent-201"><a href="#create_logiandes_agent-201"><span class="linenos">201</span></a><span class="s2">Habla en espanol claro y profesional.&quot;&quot;&quot;</span>
-</span><span id="create_logiandes_agent-202"><a href="#create_logiandes_agent-202"><span class="linenos">202</span></a>    <span class="k">return</span> <span class="n">create_agent</span><span class="p">(</span>
-</span><span id="create_logiandes_agent-203"><a href="#create_logiandes_agent-203"><span class="linenos">203</span></a>        <span class="n">model</span><span class="o">=</span><span class="n">llm</span><span class="p">,</span>
-</span><span id="create_logiandes_agent-204"><a href="#create_logiandes_agent-204"><span class="linenos">204</span></a>        <span class="n">tools</span><span class="o">=</span><span class="p">[</span><span class="n">consultar_normativa</span><span class="p">,</span> <span class="n">buscar_mercados</span><span class="p">,</span>
-</span><span id="create_logiandes_agent-205"><a href="#create_logiandes_agent-205"><span class="linenos">205</span></a>               <span class="n">calcular_ruta_despacho</span><span class="p">,</span> <span class="n">registrar_despacho</span><span class="p">,</span>
-</span><span id="create_logiandes_agent-206"><a href="#create_logiandes_agent-206"><span class="linenos">206</span></a>               <span class="n">leer_nota_pedido_de_prueba</span><span class="p">],</span>
-</span><span id="create_logiandes_agent-207"><a href="#create_logiandes_agent-207"><span class="linenos">207</span></a>        <span class="n">system_prompt</span><span class="o">=</span><span class="n">system</span><span class="p">,</span>
-</span><span id="create_logiandes_agent-208"><a href="#create_logiandes_agent-208"><span class="linenos">208</span></a>        <span class="n">checkpointer</span><span class="o">=</span><span class="n">InMemorySaver</span><span class="p">(),</span>
-</span><span id="create_logiandes_agent-209"><a href="#create_logiandes_agent-209"><span class="linenos">209</span></a>    <span class="p">)</span>
+</span><span id="create_logiandes_agent-189"><a href="#create_logiandes_agent-189"><span class="linenos">189</span></a><span class="s2">- Para notas de pedido usa leer_nota_pedido_de_prueba cuando el usuario indique</span>
+</span><span id="create_logiandes_agent-190"><a href="#create_logiandes_agent-190"><span class="linenos">190</span></a><span class="s2">  que adjunta la imagen de prueba; verifica el resultado con el usuario.</span>
+</span><span id="create_logiandes_agent-191"><a href="#create_logiandes_agent-191"><span class="linenos">191</span></a><span class="s2">- Para cada mercado usa buscar_mercados; si hay ambiguedad, pregunta antes</span>
+</span><span id="create_logiandes_agent-192"><a href="#create_logiandes_agent-192"><span class="linenos">192</span></a><span class="s2">  de calcular.</span>
+</span><span id="create_logiandes_agent-193"><a href="#create_logiandes_agent-193"><span class="linenos">193</span></a><span class="s2">- Para UN SOLO camion usa calcular_ruta_despacho.</span>
+</span><span id="create_logiandes_agent-194"><a href="#create_logiandes_agent-194"><span class="linenos">194</span></a><span class="s2">- Para DOS O MAS camiones en la misma peticion usa calcular_rutas_multiples.</span>
+</span><span id="create_logiandes_agent-195"><a href="#create_logiandes_agent-195"><span class="linenos">195</span></a><span class="s2">  Esta tool genera UN SOLO mapa con todas las rutas en colores distintos.</span>
+</span><span id="create_logiandes_agent-196"><a href="#create_logiandes_agent-196"><span class="linenos">196</span></a><span class="s2">  No llames a calcular_ruta_despacho varias veces para varios camiones.</span>
+</span><span id="create_logiandes_agent-197"><a href="#create_logiandes_agent-197"><span class="linenos">197</span></a><span class="s2">- REGLA CRITICA: si el usuario pide planificar con dos o mas camiones en la</span>
+</span><span id="create_logiandes_agent-198"><a href="#create_logiandes_agent-198"><span class="linenos">198</span></a><span class="s2">  misma peticion, NUNCA llames a calcular_ruta_despacho. NUNCA generes un</span>
+</span><span id="create_logiandes_agent-199"><a href="#create_logiandes_agent-199"><span class="linenos">199</span></a><span class="s2">  mapa por cada camion. SIEMPRE usa calcular_rutas_multiples, que genera</span>
+</span><span id="create_logiandes_agent-200"><a href="#create_logiandes_agent-200"><span class="linenos">200</span></a><span class="s2">  un solo mapa con todas las rutas juntas. Si por error llamaste a</span>
+</span><span id="create_logiandes_agent-201"><a href="#create_logiandes_agent-201"><span class="linenos">201</span></a><span class="s2">  calcular_ruta_despacho varias veces, detente, descarta esos resultados</span>
+</span><span id="create_logiandes_agent-202"><a href="#create_logiandes_agent-202"><span class="linenos">202</span></a><span class="s2">  y vuelve a llamar a calcular_rutas_multiples.</span>
+</span><span id="create_logiandes_agent-203"><a href="#create_logiandes_agent-203"><span class="linenos">203</span></a><span class="s2">- Si el usuario pide un mapa por separado para cada camion, usa</span>
+</span><span id="create_logiandes_agent-204"><a href="#create_logiandes_agent-204"><span class="linenos">204</span></a><span class="s2">  calcular_ruta_despacho una vez por camion y avisa que se generan mapas</span>
+</span><span id="create_logiandes_agent-205"><a href="#create_logiandes_agent-205"><span class="linenos">205</span></a><span class="s2">  individuales. Si no lo pide explicitamente, asume que quiere un solo mapa</span>
+</span><span id="create_logiandes_agent-206"><a href="#create_logiandes_agent-206"><span class="linenos">206</span></a><span class="s2">  con todas las rutas.</span>
+</span><span id="create_logiandes_agent-207"><a href="#create_logiandes_agent-207"><span class="linenos">207</span></a><span class="s2">- Pide los datos faltantes en varios turnos y conserva el contexto.</span>
+</span><span id="create_logiandes_agent-208"><a href="#create_logiandes_agent-208"><span class="linenos">208</span></a><span class="s2">- Verifica capacidad, horarios, restricciones y advertencias que devuelve</span>
+</span><span id="create_logiandes_agent-209"><a href="#create_logiandes_agent-209"><span class="linenos">209</span></a><span class="s2">  la tool.</span>
+</span><span id="create_logiandes_agent-210"><a href="#create_logiandes_agent-210"><span class="linenos">210</span></a><span class="s2">- Antes de registrar pide confirmacion explicita y nombre del conductor.</span>
+</span><span id="create_logiandes_agent-211"><a href="#create_logiandes_agent-211"><span class="linenos">211</span></a><span class="s2">- Registra solo con todos los campos obligatorios mediante registrar_despacho.</span>
+</span><span id="create_logiandes_agent-212"><a href="#create_logiandes_agent-212"><span class="linenos">212</span></a><span class="s2">- Si no hay evidencia documental responde: No tengo esa informacion.</span>
+</span><span id="create_logiandes_agent-213"><a href="#create_logiandes_agent-213"><span class="linenos">213</span></a><span class="s2">- No confundas reglas ficticias locales con normativa municipal real.</span>
+</span><span id="create_logiandes_agent-214"><a href="#create_logiandes_agent-214"><span class="linenos">214</span></a><span class="s2">FORMATO PARA EXTRAER PARADAS (JSON):</span>
+</span><span id="create_logiandes_agent-215"><a href="#create_logiandes_agent-215"><span class="linenos">215</span></a><span class="s2">{&quot;mercado&quot;:&quot;nombre oficial&quot;,&quot;cajas&quot;:80,&quot;urgente&quot;:true,&quot;lat&quot;:-0.219085,&quot;lon&quot;:-78.521437}</span>
+</span><span id="create_logiandes_agent-216"><a href="#create_logiandes_agent-216"><span class="linenos">216</span></a><span class="s2">Ejemplo: &quot;San Roque, 80 cajas urgentes&quot; -&gt; objeto de parada con coordenadas unicamente despues de consultar buscar_mercados.</span>
+</span><span id="create_logiandes_agent-217"><a href="#create_logiandes_agent-217"><span class="linenos">217</span></a><span class="s2">Habla en espanol claro y profesional.&quot;&quot;&quot;</span>
+</span><span id="create_logiandes_agent-218"><a href="#create_logiandes_agent-218"><span class="linenos">218</span></a>    <span class="k">return</span> <span class="n">create_agent</span><span class="p">(</span>
+</span><span id="create_logiandes_agent-219"><a href="#create_logiandes_agent-219"><span class="linenos">219</span></a>        <span class="n">model</span><span class="o">=</span><span class="n">llm</span><span class="p">,</span>
+</span><span id="create_logiandes_agent-220"><a href="#create_logiandes_agent-220"><span class="linenos">220</span></a>        <span class="n">tools</span><span class="o">=</span><span class="p">[</span><span class="n">consultar_normativa</span><span class="p">,</span> <span class="n">buscar_mercados</span><span class="p">,</span>
+</span><span id="create_logiandes_agent-221"><a href="#create_logiandes_agent-221"><span class="linenos">221</span></a>               <span class="n">calcular_ruta_despacho</span><span class="p">,</span><span class="n">calcular_rutas_multiples</span><span class="p">,</span> <span class="n">registrar_despacho</span><span class="p">,</span>
+</span><span id="create_logiandes_agent-222"><a href="#create_logiandes_agent-222"><span class="linenos">222</span></a>               <span class="n">leer_nota_pedido_de_prueba</span><span class="p">],</span>
+</span><span id="create_logiandes_agent-223"><a href="#create_logiandes_agent-223"><span class="linenos">223</span></a>        <span class="n">system_prompt</span><span class="o">=</span><span class="n">system</span><span class="p">,</span>
+</span><span id="create_logiandes_agent-224"><a href="#create_logiandes_agent-224"><span class="linenos">224</span></a>        <span class="n">checkpointer</span><span class="o">=</span><span class="n">InMemorySaver</span><span class="p">(),</span>
+</span><span id="create_logiandes_agent-225"><a href="#create_logiandes_agent-225"><span class="linenos">225</span></a>    <span class="p">)</span>
 </span></pre></div>
 
 

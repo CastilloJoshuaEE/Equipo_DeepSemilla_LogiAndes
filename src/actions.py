@@ -13,6 +13,7 @@ import json
 import re
 
 from langchain_core.tools import tool
+from src.routing import calculate_multiple_dispatches
 from .config import REGISTRY_DIR, VEHICLES
 
 # Los 8 campos obligatorios de la Politica de Despacho, seccion 10.
@@ -191,3 +192,28 @@ def registrar_despacho(fecha: str, camion: str, conductor: str,
         "duracion": duracion, "costo": costo,
     })
     return json.dumps(result, ensure_ascii=False)
+@tool
+def calcular_rutas_multiples(camiones: list[dict], fecha_hora_salida: str) -> str:
+    """Calcula el plan de varios camiones en una sola operacion.
+
+    Genera un solo mapa con todas las rutas, usando un color distinto por
+    camion. Es la tool que debe usar el orquestador cuando el usuario pide
+    planificar con dos o mas camiones.
+
+    Args:
+        camiones: Lista de diccionarios, cada uno con:
+            - ``camion``: identificador (LA-01, LA-02, LA-03).
+            - ``paradas``: lista de paradas con mercado, lat, lon, cajas, urgente.
+        fecha_hora_salida: Fecha y hora en formato AAAA-MM-DD HH:MM.
+
+    Returns:
+        Un string JSON con el plan de cada camion, los totales y la ruta
+        del mapa unico con todas las rutas.
+    """
+    try:
+        result = calculate_multiple_dispatches(camiones, fecha_hora_salida)
+        return json.dumps(result, ensure_ascii=False, indent=2)
+    except ValueError as exc:
+        return f"ERROR DE VALIDACION: {exc}"
+    except Exception as exc:
+        return f"ERROR AL CALCULAR LAS RUTAS: {type(exc).__name__}: {exc}"

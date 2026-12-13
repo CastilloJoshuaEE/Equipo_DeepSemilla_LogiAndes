@@ -1,4 +1,4 @@
-#  Equipo 1 — LogiAndes S.A.: Asistente de Despacho con Agentes LangChain + Gemini
+# Equipo 1 — LogiAndes S.A.: Asistente de Despacho con Agentes LangChain + Gemini
 
 En **LogiAndes S.A.**, una planta de lácteos ubicada junto al Mercado Quito Sur, el jefe de logística repite cada mañana las mismas tareas:
 
@@ -12,25 +12,25 @@ Tu equipo fue contratado para **implementar IA en el área de Logística**. Debe
 
 ## 1. Agentes a construir
 
-| # | Agente | Qué hace | Base / tecnología |
-|---|---|---|---|
-| 1 | 🧠 **Normativa** | Responde sobre horarios, zonas, pico y placa, costos y datos obligatorios | `base_conocimiento/*.txt` → Chroma (chunk por sección) |
-| 2 | 📍 **Lugares** | Ubica los mercados que menciona el usuario | `datos_mapa/fichas_mercados_quito.txt` (51 mercados reales) → Chroma |
-| 3 | 🗺️ **Rutas (CVRP)** | Arma los viajes respetando la capacidad del camión | `@tool` + grafo de calles + algoritmo propio |
-| 4 | 🖼️ **Multimodal** | Lee la nota de pedido y extrae mercado, cajas y urgencia | Gemini visión → `imagenes/nota_pedido_san_roque.png` |
-| 5 | ✍️ **Acción** | Registra el despacho en `registro_despachos.txt` | `@tool` + sistema de control |
-| ⭐ | **Orquestador** | Conversa con el jefe de logística y coordina a los demás | `create_agent` + `InMemorySaver` |
+| #  | Agente                      | Qué hace                                                                 | Base / tecnología                                                      |
+| -- | --------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| 1  | 🧠 **Normativa**      | Responde sobre horarios, zonas, pico y placa, costos y datos obligatorios | `base_conocimiento/*.txt` → Chroma (chunk por sección)              |
+| 2  | 📍 **Lugares**        | Ubica los mercados que menciona el usuario                                | `datos_mapa/fichas_mercados_quito.txt` (51 mercados reales) → Chroma |
+| 3  | 🗺️ **Rutas (CVRP)** | Arma los viajes respetando la capacidad del camión                       | `@tool` + grafo de calles + algoritmo propio                          |
+| 4  | 🖼️ **Multimodal**   | Lee la nota de pedido y extrae mercado, cajas y urgencia                  | Gemini visión → `imagenes/nota_pedido_san_roque.png`                |
+| 5  | ✍️ **Acción**      | Registra el despacho en `registro_despachos.txt`                        | `@tool` + sistema de control                                          |
+| ⭐ | **Orquestador**       | Conversa con el jefe de logística y coordina a los demás                | `create_agent` + `InMemorySaver`                                    |
 
 > Obligatorios: 1, 2, 3 y el orquestador. De los agentes 4 y 5, al menos uno.
 
 ## 2. Materiales entregados
 
-| Archivo | Contenido |
-|---|---|
-| `base_conocimiento/01_Reglamento_Circulacion_Carga.txt` | Zonas A/B/C, horarios de descarga, pico y placa de carga, velocidades, vías prohibidas, multas |
-| `base_conocimiento/02_Politica_Despacho_y_Flota.txt` | Planta, flota (2 camiones de 200 cajas y 1 de 120), cadena de frío, tiempos de descarga, costos, datos obligatorios |
-| `datos_mapa/fichas_mercados_quito.txt` | 51 mercados, ferias y plataformas con dirección, días, horario y coordenadas (Geoportal de Quito) |
-| `imagenes/nota_pedido_san_roque.png` | Nota de pedido manuscrita para probar el agente multimodal |
+| Archivo                                                   | Contenido                                                                                                            |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `base_conocimiento/01_Reglamento_Circulacion_Carga.txt` | Zonas A/B/C, horarios de descarga, pico y placa de carga, velocidades, vías prohibidas, multas                      |
+| `base_conocimiento/02_Politica_Despacho_y_Flota.txt`    | Planta, flota (2 camiones de 200 cajas y 1 de 120), cadena de frío, tiempos de descarga, costos, datos obligatorios |
+| `datos_mapa/fichas_mercados_quito.txt`                  | 51 mercados, ferias y plataformas con dirección, días, horario y coordenadas (Geoportal de Quito)                  |
+| `imagenes/nota_pedido_san_roque.png`                    | Nota de pedido manuscrita para probar el agente multimodal                                                           |
 
 **Capa original:** [mercado_feria_plataforma_p.rar](https://geoportal.quito.gob.ec/geoportal/Descargas/AM_COMERCIO/mercado_feria_plataforma_p.rar) (Geoportal de Quito). Para dibujar los puntos y la ruta, ver la sección 9 de los lineamientos.
 
@@ -42,13 +42,14 @@ Tu equipo fue contratado para **implementar IA en el área de Logística**. Debe
 
 ```python
 @tool
-def calcular_ruta_despacho(paradas: list[dict], capacidad_cajas: int, hora_salida: str) -> str:
+def calcular_ruta_despacho(aparadas: list[dict], capacidad_cajas: int, hora_salida: str) -> str:
     """paradas: [{"mercado": "San Roque", "lat": ..., "lon": ..., "cajas": 80, "urgente": True}, ...]"""
 ```
 
 Debe devolver, por cada viaje: orden de los mercados, cajas cargadas, km, minutos (con las velocidades y tiempos de descarga de la política) y costo (km + horas de conductor + costo fijo por viaje).
 
 **Restricciones que debe respetar:**
+
 - capacidad del camión en cada viaje;
 - horarios de descarga de la Zona A (Centro Histórico);
 - máximo 4 horas por viaje (cadena de frío) y 8 horas por jornada;
@@ -68,16 +69,50 @@ Debe devolver, por cada viaje: orden de los mercados, cajas cargadas, km, minuto
 > **Asistente:** La nota es del Mercado San Roque: 80 cajas de leche entera, urgente antes de las 8:00. La demanda total es de 350 cajas y el LA-02 lleva 200, así que necesito 2 viajes. San Roque, Central y Santa Clara están en la Zona A, donde solo se descarga hasta las 09:00…
 > **Asistente:** Viaje 1: Planta → San Roque (80) → Central (120) → Planta… Viaje 2: … Total: __ km, __ min, USD __. ¿Registro el despacho? ¿Quién es el conductor?
 
+![1797130732924](image/Enunciado_LogiAndes/1797130732924.png)
+
+![1797130753291](image/Enunciado_LogiAndes/1797130753291.png)
+
+![1797130859325](image/Enunciado_LogiAndes/1797130859325.png)
+
 **Casos de control que también deben mostrar:**
+
 1. *"¿Cuánto cuesta la multa por parquear en doble fila en la Amazonas?"* → USD 60, citando la sección 8.
-2. *"¿Cuál es el precio de la leche?"* → "No tengo esa información".
-3. *"Entrega 50 cajas en el mercado de San…"* (San Roque, San Francisco y San Juan son parecidos) → el asistente pregunta cuál.
-4. Pedir el registro sin decir el conductor → el sistema de control lo pide.
-5. Pedir una ruta con el camión LA-02 (placa PBC-5671) un lunes a las 07:00 → el asistente advierte el pico y placa (placa terminada en 1) y propone otro camión.
-6. Una pista para el video: el mismo escenario del martes con el LA-01 (placa terminada en 4) cae en pico y placa de 06:00 a 09:30. Un buen asistente lo detecta.
+
+![1797131036404](image/Enunciado_LogiAndes/1797131036404.png)
+
+1. *"¿Cuál es el precio de la leche?"* → "No tengo esa información".
+
+![1797130940977](image/Enunciado_LogiAndes/1797130940977.png)
+
+1. *"Entrega 50 cajas en el mercado de San…"* (San Roque, San Francisco y San Juan son parecidos) → el asistente pregunta cuál.
+
+![1797131075439](image/Enunciado_LogiAndes/1797131075439.png)
+
+1. Pedir el registro sin decir el conductor → el sistema de control lo pide.
+
+![1797130990423](image/Enunciado_LogiAndes/1797130990423.png)
+
+1. Pedir una ruta con el camión LA-02 (placa PBC-5671) un lunes a las 07:00 → el asistente advierte el pico y placa (placa terminada en 1) y propone otro camión.
+
+![1797131149560](image/Enunciado_LogiAndes/1797131149560.png)
+
+1. Una pista para el video: el mismo escenario del martes con el LA-01 (placa terminada en 4) cae en pico y placa de 06:00 a 09:30. Un buen asistente lo detecta.
+
+![1797131323775](image/Enunciado_LogiAndes/1797131323775.png)
 
 ## 6. Retos extra (bonus)
 
-- Planificar con los tres camiones a la vez (varios vehículos en paralelo).
+- Planificar con los tres camiones a la vez (varios vehículos en paralelo)
+
+![1797138035615](image/Enunciado_LogiAndes/1797138035615.png)
+
+![1797138051222](image/Enunciado_LogiAndes/1797138051222.png)
+
 - Dibujar cada viaje con un color distinto en `folium`.
+
+![1797138097210](image/Enunciado_LogiAndes/1797138097210.png)
+
 - Trazas en Phoenix y evaluación LLM-as-Judge de 10 conversaciones.
+
+[Imagen de actividad hecha](image/INFORME_TECNICO/1797129736436.png)

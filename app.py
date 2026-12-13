@@ -22,7 +22,11 @@ from src.routing import calculate_dispatch
 from src.actions import register_dispatch
 from src.utils import content_to_text
 from src.tour import render_tour
+from src.observability import inicializar_phoenix
+if "phoenix_url" not in st.session_state:
+    st.session_state.phoenix_url = inicializar_phoenix()
 
+PHOENIX_URL = st.session_state.phoenix_url
 st.set_page_config(page_title="DeepSemilla | LogiAndes", layout="wide")
 st.title("DeepSemilla – LogiAndes")
 st.caption("Asistente conversacional para planificación y optimización de despachos en Quito")
@@ -31,11 +35,7 @@ if "tour_nonce" not in st.session_state:
 
 st.info("Proyecto académico realizado por los estudiantes: Castillo Joshúa y Delgado Justin. Las políticas de circulación y costos son datos ficticios proporcionados para el ejercicio.")
 
-with st.sidebar:
-    if st.button("Reiniciar app"):
-        st.session_state.clear()
-        st.rerun()    
-    st.divider()    
+with st.sidebar:  
     st.header("Configuración")
     if st.button("Construir / verificar bases vectoriales"):
         with st.status("Preparando bases vectoriales…", expanded=True) as estado:
@@ -52,20 +52,50 @@ with st.sidebar:
                 st.error(str(exc))
     if st.button("🧭 Ver visita guiada"):
         st.session_state.tour_nonce += 1
+
     with st.expander("Escenario de demostración"):
         st.caption("Copia este mensaje y pégalo en la pestaña Asistente:")
         st.code(
-            "Planifica 350 cajas para San Roque, Central, Santa Clara e Iñaquito "
-            "con el camión LA-02 (máx. 200 cajas por viaje). Prioriza las 80 cajas "
-            "urgentes de San Roque antes de las 08:00. Fecha de despacho: 15/12/2026. "
-            "Propón la hora de salida. No registres todavía el despacho.",
+            "Planifica el despacho del martes 15 de diciembre de 2026 usando "
+            "OBLIGATORIAMENTE los tres camiones: LA-01 (PBA-1234), LA-02 (PBC-5671) "
+            "y LA-03 (PBD-9088).\n"
+            "PEDIDOS:\n"
+            "- San Roque: 80 cajas, urgente antes de las 08:00.\n"
+            "- Central: 120 cajas.\n"
+            "- Iñaquito: 90 cajas.\n"
+            "Total: 290 cajas. No inventes pedidos ni cantidades.\n"
+            "VALIDA: ubicación, zona, coordenadas de cada mercado y de la planta, "
+            "usando la base de conocimiento. No inventes ubicaciones.\n"
+            "PARA CADA CAMIÓN verifica: capacidad, cajas asignadas, % ocupación, "
+            "placa y último dígito, restricciones del martes 15/12/2026, restricciones "
+            "de zona, horarios de circulación y descarga, tiempo de desplazamiento, "
+            "hora de salida y llegada, distancia y costo.\n"
+            "Los tres camiones deben tener cajas asignadas y ruta propia. Prohibido "
+            "dejar un camión con cero cajas o sin recorrido.\n"
+            "MUESTRA el mapa de Quito con las rutas de cada camión, un color distinto "
+            "por vehículo, y el orden de las paradas.\n"
+            "ANTES DE REGISTRAR: presenta el resumen con entregas planificadas y "
+            "pendientes, y pide confirmación. NO registres hasta recibir autorización.",
             language=None,
-        )
+    )
+
     st.divider()
     st.write("Flota")
     for name, v in VEHICLES.items():
         st.write(f"{name}: {v['capacidad']} cajas – placa {v['placa']}")
-
+    if st.button("Reiniciar app"):
+        st.session_state.clear()
+        st.rerun()  
+    st.header("Observabilidad y evaluacion")
+    if PHOENIX_URL:
+        st.sidebar.markdown(
+            f"[Abrir observabilidad Phoenix]({PHOENIX_URL})"
+        )
+    else:
+        st.caption(
+            "Phoenix no esta disponible. La app funciona normalmente sin observabilidad"
+        )
+    st.divider()  
 if "thread_id" not in st.session_state:
     st.session_state.thread_id = str(uuid.uuid4())
 if "messages" not in st.session_state:
@@ -187,20 +217,34 @@ with tab_chat:
                     est_chat.update(label="Respuesta lista", state="complete", expanded=False)
 
                 # Detectar si la respuesta contiene un JSON con mapa_html
-                mapa_path_en_respuesta = None
+                                # Detectar si la respuesta contiene un JSON con mapa_html
+                mapa_osm_en_respuesta = None
+                mapa_local_en_respuesta = None
                 try:
                     data = json.loads(answer)
-                    if isinstance(data, dict) and "mapa_html" in data:
-                        mapa_path_en_respuesta = data["mapa_html"]
+                    if isinstance(data, dict):
+                        mapa_osm_en_respuesta = data.get("mapa_osm_html") or data.get("mapa_html")
+                        mapa_local_en_respuesta = data.get("mapa_local_html") or data.get("mapa_html")
                 except (json.JSONDecodeError, TypeError):
-                    match = re.search(r'"mapa_html"\s*:\s*"([^"]+)"', answer)
-                    if match:
-                        mapa_path_en_respuesta = match.group(1)
+                    # Si la respuesta es texto plano, buscar las claves con regex
+                    m_osm = re.search(r'"mapa_osm_html"\s*:\s*"([^"]+)"', answer)
+                    if m_osm:
+                        mapa_osm_en_respuesta = m_osm.group(1)
+                    m_local = re.search(r'"mapa_local_html"\s*:\s*"([^"]+)"', answer)
+                    if m_local:
+                        mapa_local_en_respuesta = m_local.group(1)
+                    if not mapa_osm_en_respuesta and not mapa_local_en_respuesta:
+                        m_html = re.search(r'"mapa_html"\s*:\s*"([^"]+)"', answer)
+                        if m_html:
+                            mapa_osm_en_respuesta = m_html.group(1)
+                            mapa_local_en_respuesta = m_html.group(1)
 
                 st.markdown(answer)
-                if mapa_path_en_respuesta:
+                # Mostrar el mapa con OSM en el chat (no el local)
+                mapa_mostrar = mapa_osm_en_respuesta or mapa_local_en_respuesta
+                if mapa_mostrar:
                     try:
-                        mapa_path = Path(mapa_path_en_respuesta)
+                        mapa_path = Path(mapa_mostrar)
                         if mapa_path.exists():
                             st.markdown("**Mapa del despacho:**")
                             components.html(
@@ -217,6 +261,16 @@ with tab_chat:
                         st.warning(f"Ruta de mapa invalida en la respuesta: {exc}")
                     except Exception as exc:
                         st.warning(f"No se pudo renderizar el mapa: {exc}")
+
+                # Ofrecer descarga del mapa local (sin OSM) si existe
+                if mapa_local_en_respuesta and Path(mapa_local_en_respuesta).exists():
+                    st.download_button(
+                        "Descargar mapa HTML (sin OpenStreetMap)",
+                        Path(mapa_local_en_respuesta).read_bytes(),
+                        file_name="mapa_despacho_logiandes.html",
+                        mime="text/html",
+                        key=f"descargar_mapa_{uuid.uuid4().hex[:8]}",
+                    )
             st.session_state.messages.append({
                 "role": "assistant",
                 "content": answer,
@@ -249,16 +303,19 @@ with tab_image:
                 st.error(result.get("motivo_rechazo","Nota incompleta"))
         except Exception as e:
             st.error(str(e))
-
 with tab_route:
     st.subheader("Planificación de despachos")
     st.write("La selección de mercados se realiza por nombre oficial y coordenadas de las fichas vectoriales.")
     st.caption(
         "El mapa en pantalla usa teselas de OpenStreetMap. El mapa que se "
         "descarga usa el grafo vial local (sin teselas) para funcionar sin "
-        "internet y evitar el bloqueo HTTP 403 del servidor de teselas."
+        "internet y evitar el bloqueo HTTP 403 del servidor de teselas. "
+        "La numeración de paradas es la misma que usa el agente: "
+        "identificador de camión + posición (ej. 01-1, 02-1, 03-1)."
     )
     from src.knowledge import parse_place_fiches
+    from src.routing import calculate_multiple_dispatches   # <-- import nuevo
+
     places = parse_place_fiches()
     by_name = {p["Nombre"]: p for p in places}
     selected = st.multiselect("Mercados", list(by_name.keys()),
@@ -269,33 +326,51 @@ with tab_route:
     vehicle = c1.selectbox("Camión", list(VEHICLES.keys()), index=1)
     date = c2.date_input("Fecha de salida")
     time = c3.time_input("Hora de salida")
+
     if st.button("Calcular CVRP y generar mapa"):
         try:
             quantities = [int(x.strip()) for x in boxes_text.split(",")]
-            if len(quantities) != len(selected): raise ValueError("Debe indicar una cantidad por mercado.")
+            if len(quantities) != len(selected):
+                raise ValueError("Debe indicar una cantidad por mercado.")
             urgents = {x.strip().lower() for x in urgent_names.split(",") if x.strip()}
             stops = []
             for name, qty in zip(selected, quantities):
                 p = by_name[name]
-                stops.append({"mercado":name,"lat":float(p["LATITUD"]),
-                    "lon":float(p["LONGITUD"]),"cajas":qty,
-                    "urgente":name.lower() in urgents})
+                stops.append({"mercado": name,
+                              "lat": float(p["LATITUD"]),
+                              "lon": float(p["LONGITUD"]),
+                              "cajas": qty,
+                              "urgente": name.lower() in urgents})
+
+            departure_text = f"{date:%Y-%m-%d} {time:%H:%M}"
+
             with st.status("Calculando la planificación…", expanded=True) as est:
                 st.write("🛣️ Calculando distancias con Dijkstra sobre el grafo vial…")
                 st.write("🔀 Optimizando el orden de visita (vecino más cercano + 2-opt)…")
-                st.write("🗺️ Generando el mapa…")
-                result = calculate_dispatch(stops, vehicle, f"{date:%Y-%m-%d} {time:%H:%M}")
+                st.write("🗺️ Generando el mapa con numeración por camión…")
+                # MISMO pipeline que usa el agente: calculate_multiple_dispatches
+                result = calculate_multiple_dispatches(
+                    [{"camion": vehicle, "paradas": stops}],
+                    departure_text,
+                )
                 est.update(label="Planificación lista", state="complete", expanded=False)
-            st.json(result)
-            mapa_osm = result.get("mapa_osm_html")
-            mapa_local = result.get("mapa_html")
 
-            # Mostrar en la app: preferir la version con OpenStreetMap.
-            # Si no existe, caer a la version local.
-            mapa_mostrar = mapa_osm or mapa_local
-            if mapa_mostrar and Path(mapa_mostrar).exists():
+            st.json(result)
+
+            # Mapa en pantalla: versión con OSM (para la app)
+            mapa_osm = result.get("mapa_osm_html") or result.get("mapa_html")
+            # Mapa descargable: versión sin OSM (offline)
+            mapa_local = result.get("mapa_local_html")
+
+            if mapa_osm and Path(mapa_osm).exists():
                 st.components.v1.html(
-                    Path(mapa_mostrar).read_text(encoding="utf-8"),
+                    Path(mapa_osm).read_text(encoding="utf-8"),
+                    height=650,
+                    scrolling=True,
+                )
+            elif mapa_local and Path(mapa_local).exists():
+                st.components.v1.html(
+                    Path(mapa_local).read_text(encoding="utf-8"),
                     height=650,
                     scrolling=True,
                 )
@@ -303,11 +378,9 @@ with tab_route:
                 st.warning(
                     "No se pudo generar el mapa (OpenStreetMap y grafo local "
                     "fallaron). El plan de viajes y los costos siguen siendo "
-                    "validos y estan arriba en el JSON."
+                    "válidos y están arriba en el JSON."
                 )
 
-            # Descargar: SIEMPRE la version sin OpenStreetMap, que funciona
-            # sin internet y no depende del servidor de teselas de OSM.
             if mapa_local and Path(mapa_local).exists():
                 st.download_button(
                     "Descargar mapa HTML (sin OpenStreetMap)",
@@ -317,8 +390,8 @@ with tab_route:
                 )
             else:
                 st.caption(
-                    "La version descargable del mapa (sin OpenStreetMap) no "
-                    "esta disponible en este momento."
+                    "La versión descargable del mapa (sin OpenStreetMap) no "
+                    "está disponible en este momento."
                 )
         except Exception as e:
             st.error(str(e))
@@ -542,6 +615,36 @@ with tab_tests:
             st.success(f" Prueba superada: el validador rechazó la fecha '{fecha_invalida}'.")
         else:
             st.error(" Prueba fallida: el validador aceptó una fecha inválida.")
+    # =====================================================================
+    # GRUPO 3: OBSERVABILIDAD Y EVALUACION LLM-AS-JUDGE
+    # =====================================================================
+    st.markdown("### Grupo 3 — Observabilidad y evaluacion LLM-as-Judge")
+
+    st.markdown("**Evaluar 10 conversaciones con LLM-as-Judge**")
+    st.caption("Ejecuta el juez sobre 10 conversaciones de prueba y muestra "
+               "los puntajes de completitud, factualidad, tono y longitud.")
+
+    if st.button("Ejecutar LLM-as-Judge sobre 10 conversaciones", key="test_judge"):
+        try:
+            from src.judge import evaluar_conversaciones, CONVERSACIONES_DE_PRUEBA
+            import pandas as pd
+            with st.spinner("Evaluando 10 conversaciones con el juez LLM…"):
+                resultados = evaluar_conversaciones(CONVERSACIONES_DE_PRUEBA)
+            df = pd.DataFrame(resultados)
+            st.dataframe(df, use_container_width=True)
+            # Mostrar promedio general
+            promedios = [r["promedio"] for r in resultados if r["promedio"] is not None]
+            if promedios:
+                st.metric("Promedio general", f"{sum(promedios)/len(promedios):.2f} / 5")
+            st.success(f"Evaluacion completada: {len(resultados)} conversaciones.")
+            st.caption("Las trazas del juez tambien quedan capturadas en Phoenix.")
+        except Exception as e:
+            st.error(f"No se pudo ejecutar el juez: {e}")
+
+
+
+
+
 # Visita guiada (debe ir al final del script)
 try:
     render_tour(st.session_state.tour_nonce)
