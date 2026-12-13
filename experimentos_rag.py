@@ -1,9 +1,12 @@
-"""Experimentos reproducibles de top_k para la colección de normativa.
+"""Experimentos reproducibles de top_k para la coleccion de normativa.
 
 Distingue entre:
-- Consultas VÁLIDAS (la respuesta está en la base): se mide precisión@k.
-- Consultas FUERA DE LA BASE (la respuesta no está): se mide si la distancia
-  del top-1 supera el umbral sugerido a partir de las consultas válidas.
+- Consultas VALIDAS (la respuesta esta en la base): se mide precision@k.
+- Consultas FUERA DE LA BASE (la respuesta no esta): se mide si la
+  distancia del top-1 supera el umbral sugerido a partir de las consultas
+  validas.
+
+Ejecutar con: python experimentos_rag.py
 """
 
 from src.knowledge import retrieve_policy

@@ -1,5 +1,9 @@
-"""Lectura de notas de pedido mediante Gemini Vision."""
+"""Lectura de notas de pedido mediante Gemini Vision.
 
+Envia la imagen al modelo multimodal de Gemini con un prompt estricto que
+pide un JSON con las claves de la nota. Despues valida que las cajas sean
+un entero positivo y que el mercado exista en las fichas oficiales.
+"""
 import ast
 import base64
 import json

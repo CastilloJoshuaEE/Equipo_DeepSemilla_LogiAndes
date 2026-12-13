@@ -107,6 +107,17 @@ Para una comprobación de terminal:
 python -c "from src.knowledge import parse_place_fiches; print('Fichas:', len(parse_place_fiches()))"
 ```
 
+## Comando para generar la documentación
+
+Una vez que tengas todos los archivos con sus docstrings, ejecuta en la raíz del proyecto:
+
+**bash**
+
+```
+pdoc src -o docs_html --docformat google
+start docs_html/index.html
+```
+
 ## 8. Escenario de demostración en el asistente conversacional
 
 Para la planificación, mantengamos confirmados los mercados San Roque, Mercado Central e Iñaquito. Respecto a Santa Clara, me refiero al mercado Santa Clara de Quito; si no se encuentra en la base de conocimiento, indícame qué dirección necesitas para identificarlo correctamente.
@@ -157,11 +168,20 @@ No incluir claves API, datos personales reales ni registros con información sen
 
 Gemini puede entregar el contenido de una respuesta como una lista de bloques que incluye texto y metadatos internos. El módulo `src/utils.py` extrae únicamente los bloques de texto antes de mostrarlos en Streamlit o devolverlos desde el agente RAG. Las firmas y los metadatos no se muestran al usuario.
 
-### Mapa HTML y error 403 de OpenStreetMap
 
-El mapa de despachos se genera sin teselas externas (`tiles=None`). Las calles de fondo se dibujan a partir del grafo GraphML local incluido en `datos_mapa/`. Por tanto, el HTML no solicita mosaicos al servidor público de teselas de OpenStreetMap y evita el bloqueo HTTP 403 por uso de ese servicio. Se conserva la atribución a OpenStreetMap. El archivo HTML sigue necesitando conexión a Internet para cargar las bibliotecas JavaScript/CSS de Folium/Leaflet desde sus CDN, pero no para descargar el fondo cartográfico.
+## Mapas de despacho
 
-## Experimentos de top_k y umbral de distancia
+Cada vez que se calcula una planificación, el sistema genera dos mapas HTML en la carpeta `salidas/`. Los dos muestran las mismas rutas, los mismos marcadores de paradas y el mismo marcador de la planta, pero se diferencian en el fondo y en el uso que se les da.
+
+El primero es el mapa con OpenStreetMap, que se guarda con un nombre como `mapa_despacho_osm_<sufijo>.html`. Este es el que se muestra dentro de la aplicación, en la pestaña de planificación directa y en el chat del asistente. Usa las teselas públicas de OpenStreetMap como fondo, así que necesita conexión a internet para que se vean las calles. Es el mapa que el usuario ve mientras interactúa con la app.
+
+El segundo es el mapa sin OpenStreetMap, que se guarda con un nombre como `mapa_despacho_<sufijo>.html`. Este es el que se descarga con el botón "Descargar mapa HTML (sin OpenStreetMap)". En lugar de usar teselas externas, dibuja las calles a partir del grafo vial local que viene incluido en `datos_mapa/`. Por eso funciona sin conexión a internet y no depende del servidor de teselas de OpenStreetMap, lo que evita el bloqueo HTTP 403 que ocurre cuando ese servidor recibe muchas solicitudes. Es el mapa que el usuario descarga para revisar o compartir después.
+
+Los dos archivos se generan en la misma llamada a `make_map`. Si la versión con OpenStreetMap falla por algún motivo, el sistema sigue generando la versión local y la app muestra esa. Si la versión local falla, el sistema intenta igual con la versión con OpenStreetMap. Si las dos fallan, el JSON del plan se muestra de todos modos con los viajes, los kilómetros, los minutos y los costos, y la app avisa que el mapa no se pudo generar.
+
+Cada planificación crea archivos nuevos con un sufijo aleatorio de ocho caracteres, por ejemplo `mapa_despacho_a1b2c3d4.html` y `mapa_despacho_osm_a1b2c3d4.html`. El sufijo se genera con `uuid.uuid4().hex[:8]` dentro de `make_map`. Esto evita que una planificación nueva sobrescriba los mapas de planificaciones anteriores y permite que el historial del chat siga mostrando el mapa correcto de cada mensaje, aunque se hayan generado varias rutas en la misma sesión.
+
+### Experimentos de top_k y umbral de distancia
 
 Ejecutado con `python experimentos_rag.py` sobre la colección de normativa.
 

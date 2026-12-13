@@ -1,17 +1,26 @@
 """Funciones auxiliares para normalizar respuestas de modelos LangChain."""
 
+
 def content_to_text(content) -> str:
     """Convierte contenido de Gemini/LangChain a texto legible.
 
     Gemini puede devolver una cadena o una lista de bloques como
-    {"type": "text", "text": "...", "extras": {...}}.
-    Se omiten metadatos, firmas y bloques que no sean texto.
+    `{"type": "text", "text": "...", "extras": {...}}`. Se omiten los
+    metadatos, las firmas y los bloques que no sean texto.
 
-    Cambios de robustez:
-    - Si content es None, devuelve "".
-    - Si content es una lista vacía o con bloques sin 'text', devuelve "".
-    - Si content es un dict sin 'text', devuelve "".
-    - Nunca lanza excepción; siempre devuelve un string.
+    Args:
+        content: Contenido devuelto por `llm.invoke(...).content`. Puede
+            ser `None`, un string, una lista de bloques o un diccionario.
+
+    Returns:
+        El texto plano, sin metadatos ni firmas. Nunca lanza excepcion;
+        si no puede extraer texto, devuelve una cadena vacia.
+
+    Example:
+        >>> content_to_text([{"type": "text", "text": "Hola"}])
+        'Hola'
+        >>> content_to_text(None)
+        ''
     """
     if content is None:
         return ""
@@ -32,7 +41,6 @@ def content_to_text(content) -> str:
         text = content.get("text")
         if isinstance(text, str):
             return text.strip()
-        # Si el dict no tiene 'text', intentar con 'content' o 'message'
         for key in ("content", "message", "output"):
             val = content.get(key)
             if isinstance(val, str) and val.strip():

@@ -1,3 +1,14 @@
+"""Interfaz Streamlit del asistente LogiAndes.
+
+Cuatro pestanas:
+- Asistente: chat con el orquestador (con soporte de imagenes y mapas).
+- Lectura de nota: agente multimodal que lee una nota de pedido.
+- Planificacion directa: calculo del CVRP sin pasar por el chat.
+- Pruebas de control: casos de prueba visibles para la demo.
+
+Al final del script se inyecta la visita guiada y un script que silencia
+los warnings de accesibilidad de Streamlit.
+"""
 import streamlit as st
 import streamlit.components.v1 as components
 from pathlib import Path
@@ -187,7 +198,6 @@ with tab_chat:
                         mapa_path_en_respuesta = match.group(1)
 
                 st.markdown(answer)
-
                 if mapa_path_en_respuesta:
                     try:
                         mapa_path = Path(mapa_path_en_respuesta)
@@ -200,10 +210,13 @@ with tab_chat:
                             )
                             st.session_state.last_map_path = str(mapa_path)
                         else:
-                            st.warning(f"El mapa existe en la respuesta pero no en disco: {mapa_path}")
+                            st.warning(
+                                f"El mapa existe en la respuesta pero no en disco: {mapa_path}"
+                            )
+                    except (TypeError, ValueError) as exc:
+                        st.warning(f"Ruta de mapa invalida en la respuesta: {exc}")
                     except Exception as exc:
                         st.warning(f"No se pudo renderizar el mapa: {exc}")
-
             st.session_state.messages.append({
                 "role": "assistant",
                 "content": answer,
@@ -240,7 +253,11 @@ with tab_image:
 with tab_route:
     st.subheader("Planificación de despachos")
     st.write("La selección de mercados se realiza por nombre oficial y coordenadas de las fichas vectoriales.")
-    st.caption("El mapa utiliza la red vial del archivo GraphML local; no depende de los servidores de teselas de OpenStreetMap.")
+    st.caption(
+        "El mapa en pantalla usa teselas de OpenStreetMap. El mapa que se "
+        "descarga usa el grafo vial local (sin teselas) para funcionar sin "
+        "internet y evitar el bloqueo HTTP 403 del servidor de teselas."
+    )
     from src.knowledge import parse_place_fiches
     places = parse_place_fiches()
     by_name = {p["Nombre"]: p for p in places}
@@ -270,10 +287,39 @@ with tab_route:
                 result = calculate_dispatch(stops, vehicle, f"{date:%Y-%m-%d} {time:%H:%M}")
                 est.update(label="Planificación lista", state="complete", expanded=False)
             st.json(result)
-            map_path = Path(result["mapa_html"])
-            st.components.v1.html(map_path.read_text(encoding="utf-8"), height=650, scrolling=True)
-            st.download_button("Descargar mapa HTML", map_path.read_bytes(),
-                file_name="mapa_despacho_logiandes.html", mime="text/html")
+            mapa_osm = result.get("mapa_osm_html")
+            mapa_local = result.get("mapa_html")
+
+            # Mostrar en la app: preferir la version con OpenStreetMap.
+            # Si no existe, caer a la version local.
+            mapa_mostrar = mapa_osm or mapa_local
+            if mapa_mostrar and Path(mapa_mostrar).exists():
+                st.components.v1.html(
+                    Path(mapa_mostrar).read_text(encoding="utf-8"),
+                    height=650,
+                    scrolling=True,
+                )
+            else:
+                st.warning(
+                    "No se pudo generar el mapa (OpenStreetMap y grafo local "
+                    "fallaron). El plan de viajes y los costos siguen siendo "
+                    "validos y estan arriba en el JSON."
+                )
+
+            # Descargar: SIEMPRE la version sin OpenStreetMap, que funciona
+            # sin internet y no depende del servidor de teselas de OSM.
+            if mapa_local and Path(mapa_local).exists():
+                st.download_button(
+                    "Descargar mapa HTML (sin OpenStreetMap)",
+                    Path(mapa_local).read_bytes(),
+                    file_name="mapa_despacho_logiandes.html",
+                    mime="text/html",
+                )
+            else:
+                st.caption(
+                    "La version descargable del mapa (sin OpenStreetMap) no "
+                    "esta disponible en este momento."
+                )
         except Exception as e:
             st.error(str(e))
 

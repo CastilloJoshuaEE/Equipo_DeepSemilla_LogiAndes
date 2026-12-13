@@ -1,9 +1,10 @@
 """Visita guiada (product tour) para la interfaz Streamlit de LogiAndes.
 
-No requiere librerías externas ni CDN: se inyecta JavaScript puro en la página
-principal de Streamlit (a través de un componente HTML de altura 0), que dibuja
-un overlay oscuro, resalta el elemento de cada paso y muestra una tarjeta con
-«Atrás / Omitir / Siguiente», igual que en los product tours típicos.
+No requiere librerias externas ni CDN: se inyecta JavaScript puro en la
+pagina principal de Streamlit (a traves de un componente HTML de altura 0),
+que dibuja un overlay oscuro, resalta el elemento de cada paso y muestra
+una tarjeta con Atras / Omitir / Siguiente, igual que en los product tours
+tipicos.
 
 Uso en app.py:
 
@@ -11,127 +12,116 @@ Uso en app.py:
     ...
     render_tour(st.session_state.tour_nonce)   # al FINAL del script
 
-- Se abre sola la primera vez que el usuario entra (se recuerda en localStorage).
-- Se vuelve a abrir incrementando ``st.session_state.tour_nonce`` (botón del sidebar).
+- Se abre sola la primera vez que el usuario entra (se recuerda en
+  localStorage).
+- Se vuelve a abrir incrementando `st.session_state.tour_nonce` (boton
+  del sidebar).
 """
 import json
 import streamlit.components.v1 as components
 
-# ---------------------------------------------------------------------------
-# PERSONALIZACIÓN (colores, opacidad y etiquetas de los botones)
-# ---------------------------------------------------------------------------
+# Personalizacion: colores, opacidad y etiquetas de los botones.
 TOUR_CONFIG = {
-    "overlay": "#0A1551",      # color del fondo oscurecido
-    "highlight": "#7C3AED",    # borde del elemento resaltado y botón principal
-    "opacity": 0.56,           # 0 = sin oscurecer, 1 = totalmente oscuro
+    "overlay": "#0A1551",
+    "highlight": "#7C3AED",
+    "opacity": 0.56,
     "labels": {
         "next": "Siguiente",
-        "back": "Atrás",
+        "back": "Atras",
         "skip": "Omitir",
         "done": "Entendido",
     },
 }
 
-# ---------------------------------------------------------------------------
-# PASOS
-#   tab:      texto de la pestaña que se abre automáticamente antes del paso
-#   selector: selector CSS del elemento a resaltar (opcional)
-#   contains: filtra los elementos del selector por el texto que contienen
-#   sidebar:  True si el elemento vive en el sidebar (se intenta abrirlo)
-#   optional: True si el paso se puede saltar cuando el elemento no aparece
-# Un paso sin selector se muestra centrado (bienvenida / cierre).
-# ---------------------------------------------------------------------------
+# Pasos del tour. Cada paso puede abrir una pestana, resaltar un selector
+# CSS, filtrar por texto y marcar el paso como opcional.
 TOUR_STEPS = [
     {
         "title": "Bienvenido a LogiAndes",
-        "text": "En menos de un minuto te mostramos dónde está cada cosa y en qué "
-                "orden probar el programa. Puedes salir cuando quieras con «Omitir».",
+        "text": "En menos de un minuto te mostramos donde esta cada cosa y en "
+                "que orden probar el programa. Puedes salir cuando quieras "
+                "con Omitir.",
     },
     {
         "title": "1. Prepara las bases vectoriales",
-        "text": "Antes de usar el asistente, pulsa este botón una sola vez. Genera "
-                "los embeddings con Gemini y crea las colecciones Chroma "
-                "(normativa y lugares). Tarda unos segundos.",
+        "text": "Antes de usar el asistente, pulsa este boton una sola vez. "
+                "Genera los embeddings con Gemini y crea las colecciones "
+                "Chroma (normativa y lugares). Tarda unos segundos.",
         "selector": '[data-testid="stSidebar"] button',
         "contains": "Construir",
         "sidebar": True,
     },
     {
         "title": "Bases listas",
-        "text": "Cuando veas este mensaje, las colecciones Chroma están listas. "
-                "Ya puedes usar el asistente, la lectura de nota y la planificación "
-                "directa sin volver a construirlas.",
-        # st.status no genera un stAlert, así que buscamos el mensaje por texto
-        # en cualquier elemento del sidebar. Si no aparece, el paso se salta.
+        "text": "Cuando veas este mensaje, las colecciones Chroma estan "
+                "listas. Ya puedes usar el asistente, la lectura de nota y "
+                "la planificacion directa sin volver a construirlas.",
         "selector": '[data-testid="stSidebar"]',
         "contains": "Bases listas",
         "sidebar": True,
         "optional": True,
     },
     {
-        "title": "Escenario de demostración",
-        "text": "Aquí tienes un mensaje listo para copiar (icono de copiar a la "
-                "derecha) y pegar en el asistente. Reproduce el caso completo: "
-                "350 cajas, camión LA-02 y entrega urgente en San Roque.",
-        # Buscamos el expander por su texto, no por posición, para que funcione
-        # aunque el mensaje "Bases listas" haya desplazado el layout.
+        "title": "Escenario de demostracion",
+        "text": "Aqui tienes un mensaje listo para copiar (icono de copiar "
+                "a la derecha) y pegar en el asistente. Reproduce el caso "
+                "completo: 350 cajas, camion LA-02 y entrega urgente en "
+                "San Roque.",
         "selector": '[data-testid="stSidebar"] [data-testid="stExpander"]',
-        "contains": "Escenario de demostración",
+        "contains": "Escenario de demostracion",
         "sidebar": True,
         "optional": True,
     },
     {
         "title": "2. Habla con el asistente",
-        "text": "Escribe aquí tu solicitud en lenguaje natural, por ejemplo: "
-                "«Planifica 350 cajas para San Roque, Central, Santa Clara e "
-                "Iñaquito». También puedes adjuntar la nota de pedido (clip).",
+        "text": "Escribe aqui tu solicitud en lenguaje natural, por ejemplo: "
+                "Planifica 350 cajas para San Roque, Central, Santa Clara e "
+                "Inaquito. Tambien puedes adjuntar la nota de pedido (clip).",
         "tab": "Asistente",
         "selector": '[data-testid="stChatInput"]',
     },
     {
         "title": "3. Lectura de nota (multimodal)",
-        "text": "Sube una foto de la nota de pedido o usa la imagen de ejemplo y "
-                "pulsa «Analizar nota». Gemini Vision extrae mercado, cajas y "
-                "urgencia y rechaza notas incompletas.",
+        "text": "Sube una foto de la nota de pedido o usa la imagen de "
+                "ejemplo y pulsa Analizar nota. Gemini Vision extrae "
+                "mercado, cajas y urgencia y rechaza notas incompletas.",
         "tab": "Lectura de nota",
         "selector": '[data-testid="stFileUploader"]',
     },
     {
-        "title": "4. Planificación directa",
-        "text": "Elige los mercados, las cajas, el camión y la hora de salida. "
-                "Sin pasar por el chat se calcula el CVRP y se dibuja el mapa de "
-                "la ruta.",
-        "tab": "Planificación directa",
+        "title": "4. Planificacion directa",
+        "text": "Elige los mercados, las cajas, el camion y la hora de "
+                "salida. Sin pasar por el chat se calcula el CVRP y se "
+                "dibuja el mapa de la ruta.",
+        "tab": "Planificacion directa",
         "selector": '[data-testid="stMultiSelect"]',
     },
     {
         "title": "Calcula la ruta",
-        "text": "Con los datos por defecto basta con pulsar este botón. Verás el "
-                "resumen en JSON (km, tiempos, costos) y el mapa interactivo.",
-        "tab": "Planificación directa",
+        "text": "Con los datos por defecto basta con pulsar este boton. "
+                "Veras el resumen en JSON (km, tiempos, costos) y el mapa "
+                "interactivo.",
+        "tab": "Planificacion directa",
         "selector": "button",
         "contains": "Calcular CVRP",
     },
     {
         "title": "5. Pruebas de control",
-        "text": "Casos de prueba para la demo: consulta sin respaldo documental, registro "
-                "sin conductor y consulta normativa. Ejecútalos para ver cómo "
-                "responde el sistema cuando faltan datos y más.",
+        "text": "Casos de prueba para la demo: consulta sin respaldo "
+                "documental, registro sin conductor, consulta normativa, "
+                "placas, mercados, capacidad y validaciones. Ejecutalos "
+                "para ver como responde el sistema cuando faltan datos.",
         "tab": "Pruebas de control",
         "selector": "button",
         "contains": "Ejecutar prueba RAG",
     },
     {
-        "title": "¡Listo!",
+        "title": "Listo",
         "text": "Ya conoces el recorrido. Puedes repetir esta visita cuando "
-                "quieras desde el botón «Ver visita guiada» del panel lateral.",
+                "quieras desde el boton Ver visita guiada del panel lateral.",
         "tab": "Asistente",
     },
 ]
-
-# ---------------------------------------------------------------------------
-# JavaScript que se ejecuta en la página padre de Streamlit
-# ---------------------------------------------------------------------------
 _TOUR_JS = r"""
 (function () {
   if (window.__lgTour) return;
