@@ -17,6 +17,7 @@ Asistente conversacional para planificación y optimización de despachos de pro
 10. [Prompts y controles](#10-prompts-y-controles)
 11. [Limitaciones conocidas](#11-limitaciones-conocidas)
 12. [Seguridad y repositorio](#12-seguridad-y-repositorio)
+13. [Documentación del proyecto](#documentación-del-proyecto)
 
 ## 1. Objetivo y alcance
 
@@ -198,3 +199,18 @@ El system prompt define el rol del asistente, las herramientas permitidas, el fo
 ## 12. Seguridad y repositorio
 
 No incluir claves API, datos personales reales ni registros sensibles. Los archivos `.env`, `.chroma`, `registros` y `salidas` están excluidos mediante `.gitignore`. Los documentos originales entregados por el docente deben mantenerse intactos.
+
+
+## Documentación del proyecto
+
+Para consultar los documentos del proyecto:
+
+- [Lineamientos generales](./00_Lineamientos_Generales.md): orientaciones generales para el desarrollo del proyecto.
+- [Enunciado del proyecto](./Enunciado_LogiAndes.md): planteamiento y descripción del escenario LogiAndes con capturas.
+- [Informe técnico](./INFORME_TECNICO.md): descripción técnica, arquitectura, implementación y resultados del prototipo.
+- [Requisitos de la asignatura](./REQUISITOS_CLASE.md): indicaciones y criterios establecidos desarrollados para el proyecto.
+
+
+## Enlace del video demostrativo
+
+**Enlace del video demostrativo:** [drive.google.com/drive/folders/1YM99hyUi2pRyoFnS8LPLddbmIfPJDCDd?usp=sharing](https://drive.google.com/drive/folders/1YM99hyUi2pRyoFnS8LPLddbmIfPJDCDd?usp=sharing)

@@ -139,4 +139,4 @@ La solución integra RAG, agentes conversacionales, visión artificial y optimiz
 
 ## 12. Enlace del video demostrativo
 
-**Enlace del video demostrativo:** [ENLACE DE GOOGLE DRIVE]
+**Enlace del video demostrativo:** [drive.google.com/drive/folders/1YM99hyUi2pRyoFnS8LPLddbmIfPJDCDd?usp=sharing](https://drive.google.com/drive/folders/1YM99hyUi2pRyoFnS8LPLddbmIfPJDCDd?usp=sharing)
