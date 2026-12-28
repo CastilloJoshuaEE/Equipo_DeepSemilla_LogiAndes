@@ -1,0 +1,4 @@
+/* Estilos de: Pestaña de planificación directa. */
+.row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: .8rem; }
+fieldset { border: 1px solid var(--line); border-radius: 8px; max-height: 200px; overflow: auto; }
+.option { display: inline-block; margin: .2rem 1rem .2rem 0; font-weight: 400; }

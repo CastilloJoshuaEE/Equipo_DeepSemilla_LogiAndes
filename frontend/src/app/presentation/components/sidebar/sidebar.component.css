@@ -1,0 +1,41 @@
+/* Estilos de: Panel lateral de configuración, flota y observabilidad. */
+:host { display: block; background: var(--soft); padding: 1rem; overflow-wrap: anywhere; }
+button { margin: .4rem 0; }
+pre { background: #fff; font-size: .85rem; max-height: 260px; }
+
+/* --- Campo de contraseña con botón de visibilidad --- */
+.password-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.password-field input {
+  flex: 1;
+  padding-right: 2.5rem; /* espacio para el botón */
+}
+
+.toggle-visibility {
+  position: absolute;
+  right: .25rem;
+  margin: 0;
+  padding: .25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  color: inherit;
+  line-height: 0;
+  border-radius: 4px;
+}
+
+.toggle-visibility:hover {
+  background: rgba(0, 0, 0, .06);
+}
+
+.toggle-visibility:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}

@@ -1,0 +1,12 @@
+/* Estilos de: Estructura principal: encabezado, panel lateral y pestañas. */
+.shell { display: grid; grid-template-columns: 320px minmax(0, 1fr); min-height: 100vh; }
+.shell.collapsed { grid-template-columns: minmax(0, 1fr); }
+main { padding: 1.5rem; width: 100%; max-width: 1100px; margin: 0 auto; }
+nav { display: flex; flex-wrap: wrap; gap: .3rem; border-bottom: 1px solid var(--line); margin-bottom: 1rem; }
+nav button { border: 0; border-radius: 0; border-bottom: 3px solid transparent; }
+nav button[aria-selected=true] { border-bottom-color: var(--violet); font-weight: 700; }
+[hidden] { display: none !important; }
+app-chat, app-note, app-planning, app-controls { display: block; }
+@media (max-width: 760px) { .shell { grid-template-columns: minmax(0, 1fr); } }
+app-sidebar { position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+@media (max-width: 760px) { app-sidebar { position: static; height: auto; } }

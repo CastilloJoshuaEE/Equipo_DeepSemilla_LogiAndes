@@ -1,0 +1,6 @@
+-r requirements.txt
+pytest==9.2.0
+httpx==0.29.0
+# Scripts experimentales
+pandas>=2.2
+scikit-learn>=1.3

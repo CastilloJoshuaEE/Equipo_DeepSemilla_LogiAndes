@@ -1,16 +1,20 @@
 @echo off
-setlocal
-if not exist .venv (
-    python -m venv .venv
-)
+cd /d "%~dp0"
+if not exist .venv python -m venv .venv
 call .venv\Scripts\activate
-python -m pip install --upgrade pip
-pip install -r requirements.txt
-if not exist .env (
-    copy .env.example .env
-    echo Configure GOOGLE_API_KEY en el archivo .env y vuelva a ejecutar este archivo.
-    pause
-    exit /b 1
+pip install -r backend\requirements.txt
+if not exist backend\.env (
+  copy backend\.env.example backend\.env
+  echo Configure GOOGLE_API_KEY en backend\.env y vuelva a ejecutar.
+  pause
+  exit /b 1
 )
-streamlit run app.py
+pushd backend
+python scripts\build_assets.py
+start "LogiAndes API" uvicorn app.main:app --port 8000
+popd
+pushd frontend
+if not exist node_modules call npm install
+call npm start -- --open
+popd
 pause

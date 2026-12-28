@@ -1,0 +1,4 @@
+/* Estilos de: Modal bloqueante de aviso académico y conexión con el servidor. */
+.backdrop { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 1rem; background: rgba(10, 21, 81, .55); }
+.dialog { width: min(520px, 100%); background: #fff; border-radius: 14px; padding: 1.5rem; }
+.actions { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }

@@ -1,0 +1,25 @@
+<!-- Resultado de una prueba de control. -->
+@if (report(); as r) {
+  @if (r.running) { <p class="alert info">Ejecutando la prueba…</p> }
+  @if (r.answer) { <app-markdown [text]="r.answer" /> }
+  @for (item of r.data ?? []; track item.label) {
+    <strong>{{ item.label }}:</strong>
+    <pre>{{ item.value | json }}</pre>
+  }
+  @if (r.rows?.length) {
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>@for (cell of r.rows![0] | keyvalue: keepOrder; track cell.key) { <th>{{ cell.key }}</th> }</tr>
+        </thead>
+        <tbody>
+          @for (row of r.rows; track $index) {
+            <tr>@for (cell of row | keyvalue: keepOrder; track cell.key) { <td>{{ cell.value }}</td> }</tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+  @if (r.verdict; as v) { <p class="alert" [class.success]="v.ok" [class.error]="!v.ok">{{ v.text }}</p> }
+  @if (r.error) { <p class="alert error">{{ r.error }}</p> }
+}

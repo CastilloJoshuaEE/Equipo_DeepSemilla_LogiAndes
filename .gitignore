@@ -3,8 +3,12 @@
 venv/
 __pycache__/
 *.py[cod]
-.chroma/
-registros/
-salidas/
+.pytest_cache/
+backend/var/
+backend/data/generated/
+frontend/dist/
+.vercel/
 .streamlit/secrets.toml
 .DS_Store
+node_modules/
+frontend/node_modules/

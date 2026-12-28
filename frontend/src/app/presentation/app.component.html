@@ -1,0 +1,29 @@
+<!-- Estructura principal: encabezado, panel lateral y pestañas. -->
+@if (gate.openedOnce()) {
+  <div class="shell" [class.collapsed]="!session.sidebarOpen()" [attr.inert]="gate.open() ? '' : null">
+    @if (session.sidebarOpen()) { <app-sidebar /> }
+    <main>
+      <button type="button" [attr.aria-expanded]="session.sidebarOpen()" (click)="session.sidebarOpen.set(!session.sidebarOpen())">
+        {{ session.sidebarOpen() ? 'Ocultar panel' : 'Mostrar panel' }}
+      </button>
+      <h1>DeepSemilla – LogiAndes</h1>
+      <p class="caption">Asistente conversacional para planificación y optimización de despachos en Quito</p>
+      <p class="alert info">Proyecto académico realizado por los estudiantes: Castillo Joshúa y Delgado Justin. Las políticas de circulación y costos son datos ficticios proporcionados para el ejercicio.</p>
+      @if (settings.error()) {
+        <p class="alert error">{{ settings.error() }}</p>
+        <button type="button" (click)="settings.load()">Reintentar conexión</button>
+      }
+      <nav role="tablist">
+        @for (tab of tabs; track tab.id) {
+          <button type="button" role="tab" [attr.aria-selected]="session.tab() === tab.id" (click)="session.tab.set(tab.id)">{{ tab.label }}</button>
+        }
+      </nav>
+      <app-chat [hidden]="session.tab() !== 'chat'" />
+      <app-note [hidden]="session.tab() !== 'note'" />
+      <app-planning [hidden]="session.tab() !== 'planning'" />
+      <app-controls [hidden]="session.tab() !== 'controls'" />
+    </main>
+  </div>
+  @if (!gate.open()) { <app-tour /> }
+}
+@if (gate.open()) { <app-gate-modal /> }

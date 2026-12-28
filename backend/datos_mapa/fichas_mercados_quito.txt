@@ -1,0 +1,720 @@
+FICHAS DE LUGARES — MERCADOS, FERIAS Y PLATAFORMAS DE QUITO
+Fuente: Geoportal del Municipio de Quito (mercado_feria_plataforma_p), descargado el 01/12/2026.
+Formato: una ficha por lugar, separadas por "---". Los campos LATITUD y LONGITUD
+deben ir a la METADATA del chunk, no al texto que se convierte en embedding.
+
+---
+ID: MER-023
+Nombre: Guamaní
+Tipo: feria
+Alcance: zonal
+Administración zonal: Quitumbe
+Parroquia: Guamaní
+Dirección: Av. Quitumbre Ñan y Principal E
+Número de puestos: 621
+Giro principal: Alimentos Preparados; Boutique; Frutas; Hortalizas y Legumbres; Tubérculos
+Días de atención: viernes
+Horario: 7H00 A 18H00
+LATITUD: -0.331658
+LONGITUD: -78.552477
+---
+ID: MER-030
+Nombre: La Hospitalaria
+Tipo: feria
+Alcance: sectorial
+Administración zonal: Chillos
+Parroquia: Conocoto
+Dirección: Autopista Gral. Ruminahui y Calle N9J
+Número de puestos: 100
+Giro principal: Alimentos Preparados; Frutas; Hortalizas y Legumbres; Huevos, Lácteos y Embutidos; Tercenas
+Días de atención: domingo
+Horario: 05H00 A 17H00
+LATITUD: -0.279276
+LONGITUD: -78.473706
+---
+ID: MER-031
+Nombre: La Luz
+Tipo: feria
+Alcance: sectorial
+Administración zonal: Eugenio Espejo (Norte)
+Parroquia: Kennedy
+Dirección: Calle Jacinto Jijón y Rafael Ramos
+Número de puestos: 62
+Giro principal: Alimentos Preparados; Artesanías; Boutique; Frutas; Hortalizas y Legumbres
+Días de atención: jueves
+Horario: 07H00 A 16H00
+LATITUD: -0.148189
+LONGITUD: -78.478314
+---
+ID: MER-028
+Nombre: La Ecuatoriana
+Tipo: feria
+Alcance: zonal
+Administración zonal: Quitumbe
+Parroquia: La Ecuatoriana
+Dirección: Calle Antonio Mon y Velarde y Joaquin Enriquez
+Número de puestos: 142
+Giro principal: Alimentos Preparados; Boutique; Frutas; Hortalizas y Legumbres; Mariscos y Pescados
+Días de atención: domingo
+Horario: 7H00 A 18H00
+LATITUD: -0.309837
+LONGITUD: -78.562757
+---
+ID: MER-001
+Nombre: Alangasí
+Tipo: mercado
+Alcance: barrial
+Administración zonal: Chillos
+Parroquia: Alangasí
+Dirección: Calle Simon Bolivar y Gral. Eloy Alfaro
+Número de puestos: 51
+Giro principal: Abarrotes; Alimentos Preparados; Hortalizas y Legumbres; Huevos, Lácteos y Embutidos; Tercenas
+Días de atención: miércoles, sábado
+Horario: 07H00 A 17H00
+LATITUD: -0.307672
+LONGITUD: -78.416411
+---
+ID: MER-002
+Nombre: Amaguaña
+Tipo: feria
+Alcance: sectorial
+Administración zonal: Chillos
+Parroquia: Amaguaña
+Dirección: Calle Isidro Ayora y Juan José Flores
+Número de puestos: 100
+Giro principal: Alimentos Preparados; Frutas; Hortalizas y Legumbres; Tercenas; Tubérculos
+Días de atención: sábados
+Horario: 07H00 A 17H00
+LATITUD: -0.376956
+LONGITUD: -78.507890
+---
+ID: MER-003
+Nombre: América
+Tipo: mixto
+Alcance: zonal
+Administración zonal: Centro
+Parroquia: San Juan
+Dirección: Calle Venezuela y Buenos Aires
+Número de puestos: 202
+Giro principal: Alimentos Preparados; Floresy Plantas; Frutas; Mariscos y Pesacados; Tercenas
+Días de atención: todos los días
+Horario: 04H00 A 17H00
+LATITUD: -0.209575
+LONGITUD: -78.504862
+---
+ID: MER-004
+Nombre: Andalucía
+Tipo: mixto
+Alcance: sectorial
+Administración zonal: Eugenio Espejo (Norte)
+Parroquia: Concepción
+Dirección: Av. Mariscal Sucre y Gonzalo Gallo
+Número de puestos: 246
+Giro principal: Abarrotes; Alimentos Preparados; Frutas; Hortalizas y Legumbres; Taleres y Servicios
+Días de atención: todos los días
+Horario: 07H00 A 17H00
+LATITUD: -0.139529
+LONGITUD: -78.500802
+---
+ID: MER-005
+Nombre: Arenal
+Tipo: feria
+Alcance: zonal
+Administración zonal: Tumbaco
+Parroquia: Tumbaco
+Dirección: Av. Oswaldo Guayasamin y Calle Segundo Guerra
+Número de puestos: 414
+Giro principal: Alimentos Preparados; Flores y Plantas; Frutas; Hortalizas y Legumbres; Tercenas
+Días de atención: domingo
+Horario: 05H00 A 15H00
+LATITUD: -0.204861
+LONGITUD: -78.376836
+---
+ID: MER-007
+Nombre: Bellavista
+Tipo: mercado
+Alcance: barrial
+Administración zonal: Eugenio Espejo (Norte)
+Parroquia: Iñaquito
+Dirección: Calle Mariano Calvache y E17A
+Número de puestos: 21
+Giro principal: Abarrotes; Alimentos Preparados; Artesanías; Bazar; Boutique
+Días de atención: todos los días
+Horario: 10H00 A 19H30
+LATITUD: -0.189943
+LONGITUD: -78.471341
+---
+ID: MER-008
+Nombre: Calderón
+Tipo: mixto
+Alcance: zonal
+Administración zonal: Calderon
+Parroquia: Calderon
+Dirección: Calle 9 de Agosto y Vicente Paredes
+Número de puestos: 351
+Giro principal: Alimentos Preparados; Hortalizas y Legumbres; Artesanías; Boutique; Frutas
+Días de atención: todos los días
+Horario: 06h00 A 20H00
+LATITUD: -0.101688
+LONGITUD: -78.423908
+---
+ID: MER-009
+Nombre: Carapungo
+Tipo: mixto
+Alcance: sectorial
+Administración zonal: Calderon
+Parroquia: Calderon
+Dirección: Calle Río Cayambe y Neptaly Godoy
+Número de puestos: 217
+Giro principal: Abarrotes; Alimentos Preparados; Boutique; Frutas; Hortalizas y Legumbres
+Días de atención: todos los días
+Horario: 07H00 A 16H00
+LATITUD: -0.095914
+LONGITUD: -78.450469
+---
+ID: MER-010
+Nombre: Carcelén
+Tipo: mixto
+Alcance: sectorial
+Administración zonal: La Delicia
+Parroquia: Carcelén
+Dirección: Calle Jose Guerrero y Francisco Sanchez
+Número de puestos: 83
+Giro principal: Alimentos Preparados; Frutas; Hortalizas y Legumbres; Huevos, Lacteos y Embutidos; Jugos y Bebidas
+Días de atención: martes a domingo
+Horario: 05H00 A 17H00
+LATITUD: -0.085360
+LONGITUD: -78.469984
+---
+ID: MER-014
+Nombre: Chiriyacu
+Tipo: mixto
+Alcance: metropolitano
+Administración zonal: Eloy Alfaro
+Parroquia: Chimbacalle
+Dirección: Av. Andrés Pérez y Calle Calvas
+Número de puestos: 1862
+Giro principal: Alimentos Preparados; Boutique; Frutas; Hortalizas y Legumbres; Talleres y Servicios
+Días de atención: todos los días
+Horario: 07H00 A 17H30
+LATITUD: -0.250265
+LONGITUD: -78.518610
+---
+ID: MER-017
+Nombre: Conocoto
+Tipo: mixto
+Alcance: zonal
+Administración zonal: Chillos
+Parroquia: Conocoto
+Dirección: Calle Juan Montalvo y Vicente Rocafuerte
+Número de puestos: 129
+Giro principal: Alimentos Preparados; Frutas; Hortalizas y Legumbres; Pollos y Menudencias; Tercenas
+Días de atención: todos los dias
+Horario: 07H00A 16H30
+LATITUD: -0.297524
+LONGITUD: -78.480240
+---
+ID: MER-018
+Nombre: Cotocollao
+Tipo: mixto
+Alcance: zonal
+Administración zonal: La Delicia
+Parroquia: Ponceano
+Dirección: Av. Diego Vásquez de Cepeda y Calle Bellavista
+Número de puestos: 233
+Giro principal: Alimentos Preparados; Bazar; Hortalizas y Legumbres; Tercenas; Tubérculos
+Días de atención: todos los días
+Horario: 07H00 A 17H00
+LATITUD: -0.116478
+LONGITUD: -78.490146
+---
+ID: MER-019
+Nombre: Cumbayá
+Tipo: mercado
+Alcance: sectorial
+Administración zonal: Tumbaco
+Parroquia: Cumbayá
+Dirección: Calle Eloy Alfaro y Cristo Rey
+Número de puestos: 100
+Giro principal: Alimentos Preparados; Frutas; Hortalizas y Legumbres; Huevos, Lácteos y Embutidos; Tercenas
+Días de atención: sábados
+Horario: 07H00 A 14H00
+LATITUD: -0.201116
+LONGITUD: -78.433771
+---
+ID: MER-020
+Nombre: El Calzado
+Tipo: mercado
+Alcance: barrial
+Administración zonal: Eloy Alfaro
+Parroquia: San Bartolo
+Dirección: Pasaje San Luis y Calle Oe2L
+Número de puestos: 18
+Giro principal: Abarrotes; Frutas; Hortalizas y Legumbres; Huevos, Lácteos y Embutidos
+Días de atención: todos los días
+Horario: 08H00 A 16H00
+LATITUD: -0.254854
+LONGITUD: -78.529218
+---
+ID: MER-021
+Nombre: El Quinche
+Tipo: mixto
+Alcance: metropolitano
+Administración zonal: Tumbaco (Aeropuerto)
+Parroquia: El Quinche
+Dirección: Calle Cayambe y Cuenca
+Número de puestos: 507
+Giro principal: Alimentos Preparados; Frutas; Hortalizas y Legumbres; Talleres y Servicios; Tercenas
+Días de atención: todos los días
+Horario: 06H00 A 18H00
+LATITUD: -0.110164
+LONGITUD: -78.297939
+---
+ID: MER-015
+Nombre: Ciudadela Ibarra
+Tipo: mixto
+Alcance: sectorial
+Administración zonal: Quitumbe
+Parroquia: La Ecuatoriana
+Dirección: Calle Martha Bucaran de Roldos y Ernesto Alban Mosquera
+Número de puestos: 140
+Giro principal: Abarrotes; Alimentos Preparados; Boutique; Frutas; Hortalizas y Legumbres
+Días de atención: todos los días
+Horario: 7H00 A 18H00
+LATITUD: -0.295123
+LONGITUD: -78.562805
+---
+ID: MER-025
+Nombre: Jaime Roldós
+Tipo: mercado
+Alcance: barrial
+Administración zonal: La Delicia
+Parroquia: El Condado
+Dirección: Calle N83A y Oe12C
+Número de puestos: 40
+Giro principal: Abarrotes; Alimentos Preparados; Boutique; Frutas; Hortalizas y Legumbres
+Días de atención: todos los días
+Horario: 07H00 A 16H00
+LATITUD: -0.085556
+LONGITUD: -78.510170
+---
+ID: MER-026
+Nombre: Kennedy
+Tipo: mixto
+Alcance: sectorial
+Administración zonal: Eugenio Espejo (Norte)
+Parroquia: Kennedy
+Dirección: Calle Gonzalo Zaldumbide y Pío Jaramillo Alvarado
+Número de puestos: 121
+Giro principal: Abarrotes; Alimentos Preparados; Frutas; Hortalizas y Legumbres; Jugos y Bebidas
+Días de atención: todos los días
+Horario: 06H00 A 19H00
+LATITUD: -0.139382
+LONGITUD: -78.477748
+---
+ID: MER-029
+Nombre: La Floresta
+Tipo: mixto
+Alcance: barrial
+Administración zonal: Eugenio Espejo (Norte)
+Parroquia: Mariscal Sucre
+Dirección: Calle Francisco Galavis y Andalucia
+Número de puestos: 36
+Giro principal: Abarrotes; Alimentos Preparados; Bazar; Hortalizas y Legumbres; Huevos, Lácteos y Embutidos
+Días de atención: lunes a sábado
+Horario: 07H00 A 17H00
+LATITUD: -0.206823
+LONGITUD: -78.485480
+---
+ID: MER-032
+Nombre: La Magdalena
+Tipo: mixto
+Alcance: zonal
+Administración zonal: Eloy Alfaro
+Parroquia: La Magdalena
+Dirección: Calle Puruhá y Cacha
+Número de puestos: 155
+Giro principal: Alimentos Preparados; Frutas; Hortalizas y Legumbres; Talleres y Servicios; Tercenas
+Días de atención: todos los días
+Horario: 07H00 A 16H00
+LATITUD: -0.241933
+LONGITUD: -78.529752
+---
+ID: MER-035
+Nombre: Mena Dos
+Tipo: mercado
+Alcance: barrial
+Administración zonal: Eloy Alfaro
+Parroquia: La Mena
+Dirección: Calle Alonso de Bastidas y Angamarca
+Número de puestos: 48
+Giro principal: Abarrotes; Alimentos Preparados; Frutas; Hortalizas y Legumbres; Huevos, Lácteos y Embutidos
+Días de atención: todos los días
+Horario: 07H00 A 16H00
+LATITUD: -0.258336
+LONGITUD: -78.552818
+---
+ID: MER-036
+Nombre: Pifo
+Tipo: mixto
+Alcance: sectorial
+Administración zonal: Tumbaco (Aeropuerto)
+Parroquia: Pifo
+Dirección: Calle Francisco de Orellana e Ignacio Fernandez
+Número de puestos: 212
+Giro principal: Alimentos Preparados; Frutas; Hortalizas y Legumbres; Tercenas; Tubérculos
+Días de atención: viernes a domingo
+Horario: 04H00 A 16H00
+LATITUD: -0.224882
+LONGITUD: -78.337272
+---
+ID: MER-037
+Nombre: Píntag
+Tipo: feria
+Alcance: sectorial
+Administración zonal: Chillos
+Parroquia: Pintag
+Dirección: Calle Antisana y Arcentales
+Número de puestos: 122
+Giro principal: Alimentos Preparados; Boutique; Frutas; Hortalizas y Legumbres; Tercenas
+Días de atención: sábado
+Horario: 07H00 A 16H30
+LATITUD: -0.372490
+LONGITUD: -78.373624
+---
+ID: MER-039
+Nombre: Puembo
+Tipo: feria
+Alcance: barrial
+Administración zonal: Tumbaco (Aeropuerto)
+Parroquia: Puembo
+Dirección: Calle 25 de Julio y Apostol Santiago
+Número de puestos: 38
+Giro principal: Alimentos Preparados; Frutas; Hortalizas y Legumbres; Jugos y Bebidas; Tercenas
+Días de atención: miércoles y domingo
+Horario: 04H00 A 16H00
+LATITUD: -0.175518
+LONGITUD: -78.358392
+---
+ID: MER-041
+Nombre: Quito Sur
+Tipo: mercado
+Alcance: barrial
+Administración zonal: Eloy Alfaro
+Parroquia: San Bartolo
+Dirección: Calle Fracisco Figueroa y Francisco Fuentes
+Número de puestos: 29
+Giro principal: Abarrotes; Alimentos Preparados; Boutique; Ciencia y Tecnología; Confitería y Dulces
+Días de atención: todos los días
+Horario: 07H00 A 16H00
+LATITUD: -0.260120
+LONGITUD: -78.531237
+---
+ID: MER-042
+Nombre: Rumiñahui
+Tipo: mixto
+Alcance: barrial
+Administración zonal: Eugenio Espejo (Norte)
+Parroquia: Kennedy
+Dirección: Calle Hernando Chica y Bonifaz Cumba
+Número de puestos: 73
+Giro principal: Abarrotes; Alimentos Preparados; Frutas; Hortalizas y Legumbres; Tubérculos
+Días de atención: todos los días
+Horario: 06H00 A 18H00
+LATITUD: -0.127401
+LONGITUD: -78.486181
+---
+ID: MER-045
+Nombre: San Juan
+Tipo: mercado
+Alcance: barrial
+Administración zonal: Centro
+Parroquia: San Juan
+Dirección: Calle Haiti y Tapi
+Número de puestos: 31
+Giro principal: Alimentos Preparados; Frutas; Hortalizas y Legumbres; Pollos y Menudencias
+Días de atención: jueves
+Horario: 06H00 A 20H00
+LATITUD: -0.210355
+LONGITUD: -78.511510
+---
+ID: MER-046
+Nombre: San Roque
+Tipo: mixto
+Alcance: metropolitano
+Administración zonal: Centro
+Parroquia: Centro Histórico
+Dirección: Av. 24 de Mayo y Cumanda
+Número de puestos: 2421
+Giro principal: Alimentos Preparados; Boutique; Frutas; Hotalizas y Legumbres; Telleres y Servicios
+Días de atención: todos los días
+Horario: 04H00 A 16H00
+LATITUD: -0.219085
+LONGITUD: -78.521437
+---
+ID: MER-043
+Nombre: San Antonio De Pichincha
+Tipo: feria
+Alcance: zonal
+Administración zonal: La Delicia
+Parroquia: San Antonio
+Dirección: Calle 13 de Junio y Inti Ñam
+Número de puestos: 350
+Giro principal: Alimentos Preparados; Boutique; Frutas; Hortalizas y Legumbres; Tubérculos
+Días de atención: domingo
+Horario: 04H00 A 21H00
+LATITUD: -0.004062
+LONGITUD: -78.443968
+---
+ID: MER-051
+Nombre: Tumbaco
+Tipo: mixto
+Alcance: zonal
+Administración zonal: Tumbaco
+Parroquia: Tumbaco
+Dirección: Av. Oswaldo Guayasamin y Calle Humberto Guerra
+Número de puestos: 375
+Giro principal: Alimentos Preparados; Frutas; Hortalizas y Legumbres; Tercenas; Tubérculos
+Días de atención: todos los días
+Horario: 06H00 A 17H00
+LATITUD: -0.214188
+LONGITUD: -78.408625
+---
+ID: MER-033
+Nombre: Vicentina
+Tipo: mercado
+Alcance: barrial
+Administración zonal: Centro
+Parroquia: Itchimbia
+Dirección: Calle Luis Godin y José Tobar
+Número de puestos: 32
+Giro principal: Alimentos Preparados; Frutas, Hortalizas y Legumbres
+Días de atención: jueves
+Horario: 07h00 A 16H00
+LATITUD: -0.217469
+LONGITUD: -78.489348
+---
+ID: MER-052
+Nombre: Yaruquí
+Tipo: mercado
+Alcance: sectorial
+Administración zonal: Tumbaco (Aeropuerto)
+Parroquia: Yaruquí
+Dirección: Calle Eugenio Espejo y Alianza
+Número de puestos: 266
+Giro principal: Alimentos Preparados; Boutique; Frutas; Hortalizas y Legumbres; Tercenas
+Días de atención: todos los días
+Horario: 05H00 A 17H00
+LATITUD: -0.162607
+LONGITUD: -78.317971
+---
+ID: MER-013
+Nombre: Chimbacalle
+Tipo: mixto
+Alcance: sectorial
+Administración zonal: Eloy Alfaro
+Parroquia: Chimbacalle
+Dirección: Calle Sangay y Pasochoa
+Número de puestos: 223
+Giro principal: Alimentos Preparados; Frutas; Hortalizas y Legumbres; Talleres y Servicios; Tercenas
+Días de atención: sábado
+Horario: 08H00 A 16H00
+LATITUD: -0.240183
+LONGITUD: -78.513977
+---
+ID: MER-024
+Nombre: Iñaquito
+Tipo: mixto
+Alcance: zonal
+Administración zonal: Eugenio Espejo (Norte)
+Parroquia: Iñaquito
+Dirección: Calle Alfonso Pereira e Iñaquito
+Número de puestos: 317
+Giro principal: Abarrotes; Alimentos Preparados; Frutas; Hortalizas y Legumbres; Medicina Natural y Productos Alternativos
+Días de atención: todos los días
+Horario: 07H00 A 18H00
+LATITUD: -0.171879
+LONGITUD: -78.486347
+---
+ID: MER-027
+Nombre: La Bota
+Tipo: feria
+Alcance: barrial
+Administración zonal: La Delicia
+Parroquia: Comité Del Pueblo
+Dirección: Av. La Bota y Calle Luis Gómez de la Torre
+Número de puestos: 59
+Giro principal: Alimentos Preparados; Bazar; Boutique; Ciencia y Tecnología; Pollos y Menudencias
+Días de atención: domingo
+Horario: 07H00 A 16H00
+LATITUD: -0.116570
+LONGITUD: -78.457917
+---
+ID: MER-034
+Nombre: Las Cuadras
+Tipo: mixto
+Alcance: zonal
+Administración zonal: Quitumbe
+Parroquia: Quitumbe
+Dirección: Av. Mariscal Sucre y Calle Matilde Alvarez
+Número de puestos: 245
+Giro principal: Abarrotes; Alimentos Preparados; Hortalizas y Legumbres; Talleres y Servicios; Tercenas
+Días de atención: todos los días
+Horario: 7H00 A 18H00
+LATITUD: -0.280963
+LONGITUD: -78.552672
+---
+ID: MER-016
+Nombre: Comité Del Pueblo
+Tipo: mercado
+Alcance: sectorial
+Administración zonal: La Delicia
+Parroquia: Comité Del Pueblo
+Dirección: Calle Cesar Francisco Endara y Jorge Garces
+Número de puestos: 234
+Giro principal: Alimentos Preparados; Bazar; Boutique; Frutas; Hortalizas y Legumbres
+Días de atención: todos los días
+Horario: 08H00 A 17H00
+LATITUD: -0.118917
+LONGITUD: -78.465446
+---
+ID: MER-047
+Nombre: Santa Clara
+Tipo: mercado
+Alcance: zonal
+Administración zonal: Eugenio Espejo (Norte)
+Parroquia: Belisario Quevedo
+Dirección: Calle Antonio de Ulloa y Antonio de Marchena
+Número de puestos: 289
+Giro principal: Abarrotes; Alfarería y Canastos; Alimentos Preparados; Frutas; Hortalizas y Legumbres;
+Días de atención: todos los días
+Horario: 07H00 A 17H00
+LATITUD: -0.200055
+LONGITUD: -78.499453
+---
+ID: MER-050
+Nombre: Toctiuco
+Tipo: mercado
+Alcance: barrial
+Administración zonal: Centro
+Parroquia: San Juan
+Dirección: Calle Alvarez de Cuellar y Alvaro de Cevallos
+Número de puestos: 24
+Giro principal: Alimentos Preparados; Bazar; Ciencia y Tecnología; Confitería y Dulces; Hortalizas y Legumbres
+Días de atención: todos los días
+Horario: 07H00 A 23H00
+LATITUD: -0.209535
+LONGITUD: -78.522230
+---
+ID: MER-044
+Nombre: San Francisco
+Tipo: mercado
+Alcance: sectorial
+Administración zonal: Centro
+Parroquia: Centro Histórico
+Dirección: Calle Vicente Rocafuerte y Chimborazo
+Número de puestos: 137
+Giro principal: Alimentos Preparados; Hotalizas y Legumbres; Huevos, Lácteos y Embutidos; Medicina Natural y Productos Alternativos; Tercenas
+Días de atención: todos los días
+Horario: 06H00 A 14H00
+LATITUD: -0.219964
+LONGITUD: -78.518927
+---
+ID: MER-006
+Nombre: Arenas
+Tipo: mercado
+Alcance: zonal
+Administración zonal: Centro
+Parroquia: Centro Histórico
+Dirección: Calle Vargas y Galágos
+Número de puestos: 253
+Giro principal: Alimentos Preparados; Bazar; Boutique; Ciencia y Tecnología; Talleres y Servicios
+Días de atención: todos los días
+Horario: 07H00 A 17H00
+LATITUD: -0.216883
+LONGITUD: -78.506870
+---
+ID: MER-012
+Nombre: Central
+Tipo: mercado
+Alcance: zonal
+Administración zonal: Centro
+Parroquia: Centro Histórico
+Dirección: Av. Pichincha y Calle Esmeraldas
+Número de puestos: 199
+Giro principal: Alimentos Preparados; Jugos y Bebidas; Medicina Natural y Productoss Alternativos; Talleres y Servicios; Tercenas
+Días de atención: todos los días
+Horario: 06H00 A 15H00
+LATITUD: -0.219977
+LONGITUD: -78.507051
+---
+ID: MER-038
+Nombre: Plaza Comercial Michelena
+Tipo: mercado
+Alcance: zonal
+Administración zonal: Eloy Alfaro
+Parroquia: La Magdalena
+Dirección: Av. Mariscal Sucre y Av. Alonso de Angulo
+Número de puestos: 195
+Giro principal: Alimentos Preparados; Bazar; Boutique; Calzado; Ciencia y Tecnología
+Días de atención: todos los días
+Horario: 07H00 A 18H00
+LATITUD: -0.249076
+LONGITUD: -78.535799
+---
+ID: MER-049
+Nombre: Solanda
+Tipo: mercado
+Alcance: zonal
+Administración zonal: Eloy Alfaro
+Parroquia: Solanda
+Dirección: Calle Juan Barreiro y Bonifacio Aguilar
+Número de puestos: 116
+Giro principal: Alimentos Preparados; Boutique; Frutas; Hortalizas y Legumbres; Tercenas
+Días de atención: todos los días
+Horario: 07H00 A 17H00
+LATITUD: -0.268796
+LONGITUD: -78.542862
+---
+ID: MER-048
+Nombre: Santa Martha
+Tipo: mercado
+Alcance: barrial
+Administración zonal: Quitumbe
+Parroquia: Chillogallo
+Dirección: Calle Antonio Conforte y Esteban Alonso
+Número de puestos: 70
+Giro principal: Alimentos Preparados; Boutique; Frutas; Hortalizas y Legumbres; Huevos, Lácteos y Embutidos
+Días de atención: todos los días
+Horario: 7H00 A 17H00
+LATITUD: -0.275962
+LONGITUD: -78.558789
+---
+ID: MER-011
+Nombre: Caupicho
+Tipo: mercado
+Alcance: barrial
+Administración zonal: Quitumbe
+Parroquia: Turubamba
+Dirección: CALLE E5 Y S54A
+Número de puestos: 25
+Giro principal: Alimentos Preparados; Frutas; Hortalizas y Legumbres; Tercenas
+Días de atención: todos los días
+Horario: 7H00 A 17H00
+LATITUD: -0.329941
+LONGITUD: -78.536754
+---
+ID: MER-022
+Nombre: El Tingo
+Tipo: feria
+Alcance: barrial
+Administración zonal: Chillos
+Parroquia: Alangasí
+Dirección: Av. Ilaló y Calle el Turismo
+Número de puestos: 27
+Giro principal: Alimentos Preparados; Jugos y Bebidas
+Días de atención: miércoles a domingo
+Horario: 08H00 A 16H00
+LATITUD: -0.287660
+LONGITUD: -78.439417
+---

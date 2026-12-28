@@ -1,0 +1,2 @@
+/* Estilos de: Texto en formato Markdown (Angular sanea el HTML resultante). */
+:host { display: block; overflow-wrap: anywhere; }

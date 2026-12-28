@@ -1,0 +1,54 @@
+<!-- Pestaña de pruebas de control. -->
+<h2>Pruebas de control</h2>
+<p class="caption">Cada botón ejecuta una prueba del proyecto y muestra el resultado. Equivalen a las pruebas de test_controls.py, pero visibles en la app.</p>
+
+<h3>Grupo 1 — Normativa y validación</h3>
+<h4>1. Consulta sin respaldo documental</h4>
+<p>Pregunta: ¿Cuál es el precio de la leche?</p>
+<button type="button" data-tour="rag" (click)="tests.noInformation()">Ejecutar prueba RAG</button>
+<app-report [report]="tests.reports()['rag']" />
+
+<h4>2. Registro sin conductor</h4>
+<p>Datos enviados: fecha, camión, mercados, cajas, km, duración y costo. Falta el conductor.</p>
+<button type="button" (click)="tests.missingDriver()">Probar registro incompleto</button>
+<app-report [report]="tests.reports()['driver']" />
+
+<h4>3. Consulta normativa válida</h4>
+<label for="question">Consulta sobre reglas internas</label>
+<input id="question" [value]="question()" (input)="question.set($any($event.target).value)">
+<p><button type="button" (click)="tests.fine(question())">Consultar normativa</button></p>
+<app-report [report]="tests.reports()['fine']" />
+
+<h3>Grupo 2 — Mercados, rutas y placas</h3>
+<h4>4. Placas de la flota coinciden con la política</h4>
+<button type="button" [disabled]="!settings.settings()" (click)="tests.plates(settings.settings()!.vehiculos)">Verificar placas</button>
+<app-report [report]="tests.reports()['plates']" />
+
+<h4>5. El buscador resuelve 'Santa Clara'</h4>
+<button type="button" (click)="tests.search('clara', 'Santa Clara', 'Santa Clara')">Probar 'Santa Clara'</button>
+<app-report [report]="tests.reports()['clara']" />
+
+<h4>6. El buscador resuelve 'Mercado San Roque'</h4>
+<button type="button" (click)="tests.search('roque', 'Mercado San Roque', 'San Roque')">Probar 'Mercado San Roque'</button>
+<app-report [report]="tests.reports()['roque']" />
+
+<h4>7. Separación de viajes por capacidad (350 cajas, LA-02)</h4>
+<button type="button" (click)="tests.capacity()">Probar separación por capacidad</button>
+<app-report [report]="tests.reports()['capacity']" />
+
+<h4>8. Clasificación de zonas A, B y C</h4>
+<button type="button" (click)="tests.zones()">Verificar zonas</button>
+<app-report [report]="tests.reports()['zones']" />
+
+<h4>9. El registro rechaza km 0, km negativos y fecha inválida</h4>
+@for (item of invalidCases; track item.id) {
+  <p><strong>{{ item.title }}</strong></p>
+  <button type="button" (click)="tests.invalid(item.id, item.changes, item.field, item.label)">{{ item.button }}</button>
+  <app-report [report]="tests.reports()[item.id]" />
+}
+
+<h3>Grupo 3 — Observabilidad y evaluación LLM-as-Judge</h3>
+<p><strong>Evaluar 10 conversaciones con LLM-as-Judge</strong></p>
+<p class="caption">Ejecuta el juez sobre 10 conversaciones de prueba y muestra los puntajes de completitud, factualidad, tono y longitud.</p>
+<button type="button" (click)="tests.judge()">Ejecutar LLM-as-Judge sobre 10 conversaciones</button>
+<app-report [report]="tests.reports()['judge']" />

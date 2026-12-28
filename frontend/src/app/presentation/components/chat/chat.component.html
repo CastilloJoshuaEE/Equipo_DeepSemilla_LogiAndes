@@ -1,0 +1,21 @@
+<!-- Pestaña del asistente conversacional. -->
+@for (message of chat.messages(); track $index) {
+  <article [class]="message.role">
+    <strong>{{ message.role === 'user' ? 'Tú' : 'Asistente' }}</strong>
+    <app-markdown [text]="message.content" />
+    @if (message.json) { <pre>{{ message.json | json }}</pre> }
+    @for (map of message.maps ?? []; track $index) { <app-map-view [maps]="map" /> }
+  </article>
+}
+<div aria-live="polite">
+  @if (chat.status()) { <p class="alert info">{{ chat.status() }}</p> }
+  @if (chat.notice()) { <p class="alert warning">{{ chat.notice() }}</p> }
+</div>
+<div class="composer" data-tour="chat">
+  <textarea rows="3" maxlength="8000" aria-label="Mensaje para el asistente"
+            placeholder="Ej.: Planifica 350 cajas para San Roque, Central, Santa Clara e Iñaquito. También puedes adjuntar la nota de pedido."
+            [value]="text()" (input)="text.set($any($event.target).value)"
+            (keydown.enter)="onEnter($event, attachment)"></textarea>
+  <input #attachment type="file" accept=".png,.jpg,.jpeg" aria-label="Adjuntar nota de pedido" (change)="pick(attachment)">
+  <button type="button" class="primary" [disabled]="!!chat.status()" (click)="submit(attachment)">Enviar</button>
+</div>

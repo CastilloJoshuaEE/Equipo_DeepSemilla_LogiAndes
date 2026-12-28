@@ -1,0 +1,9 @@
+<!-- Mapa del despacho y descarga de la versión sin OpenStreetMap. -->
+@if (visible(); as html) {
+  <strong>Mapa del despacho:</strong>
+  <iframe title="Mapa del despacho" sandbox="allow-scripts allow-same-origin allow-popups"
+          [srcdoc]="html" [style.height.px]="height()"></iframe>
+}
+@if (maps().local) {
+  <button type="button" (click)="download()">Descargar mapa HTML (sin OpenStreetMap)</button>
+}

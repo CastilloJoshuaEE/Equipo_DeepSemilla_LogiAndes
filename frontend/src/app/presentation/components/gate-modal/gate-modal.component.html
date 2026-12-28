@@ -1,0 +1,20 @@
+<!-- Modal bloqueante de aviso académico y conexión con el servidor. -->
+<div class="backdrop">
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="gate-title">
+    <h2 id="gate-title">Proyecto académico</h2>
+    <p>Proyecto académico realizado por los estudiantes: Castillo Joshúa y Delgado Justin.</p>
+    <p>Las políticas de circulación y costos son datos ficticios proporcionados para el ejercicio.</p>
+    <div class="actions">
+      <button type="button" class="primary" [disabled]="gate.checking()" (click)="gate.check()">Aceptar</button>
+      <button type="button" [disabled]="gate.checking()" (click)="gate.check()">Reintentar</button>
+    </div>
+    <div aria-live="polite">
+      @if (gate.checking()) {
+        <p class="alert info">Conectando con el servidor…</p>
+      } @else if (gate.secondsLeft() !== null) {
+        <p class="alert warning">El servidor está inactivo o tardando en responder. Se reintentará automáticamente en {{ gate.retryS }} s.
+Reintentando en {{ gate.secondsLeft() }} s…</p>
+      }
+    </div>
+  </div>
+</div>

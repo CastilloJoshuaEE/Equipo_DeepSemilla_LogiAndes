@@ -1,0 +1,4 @@
+# Sin conversión de fin de línea: la huella del índice depende de los bytes.
+backend/base_conocimiento/** -text
+backend/datos_mapa/** -text
+backend/data/chroma_seed/** -text

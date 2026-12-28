@@ -1,0 +1,5 @@
+/* Estilos de: Pestaña del asistente conversacional. */
+article { padding: .8rem 1rem; border-radius: 10px; margin-bottom: .8rem; }
+article.user { background: var(--soft); }
+article.assistant { border: 1px solid var(--line); }
+.composer { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; justify-content: space-between; margin-top: 1rem; }

@@ -1,0 +1,30 @@
+{
+  "name": "logiandes-frontend",
+  "version": "3.0.0",
+  "private": true,
+  "scripts": {
+    "prestart": "node scripts/set-env.mjs",
+    "start": "ng serve --port 8501",
+    "prebuild": "node scripts/set-env.mjs",
+    "build": "ng build",
+    "test": "ng test --watch=false",
+    "docs": "npx --yes @compodoc/compodoc -p tsconfig.app.json -d documentation"
+  },
+  "dependencies": {
+    "@angular/common": "^22.3.0",
+    "@angular/compiler": "^22.3.0",
+    "@angular/core": "^22.3.0",
+    "@angular/platform-browser": "^22.3.0",
+    "marked": "^18.0.0",
+    "rxjs": "~7.8.0",
+    "tslib": "^2.8.0"
+  },
+  "devDependencies": {
+    "@angular/build": "^22.3.0",
+    "@angular/cli": "^22.3.0",
+    "@angular/compiler-cli": "^22.3.0",
+    "jsdom": "^27.0.0",
+    "typescript": "~6.0.0",
+    "vitest": "^4.0.0"
+  }
+}

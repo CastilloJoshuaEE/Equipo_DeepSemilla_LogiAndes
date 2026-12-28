@@ -1,0 +1,22 @@
+<!-- Visita guiada: fondo oscuro, resaltado y tarjeta de pasos. -->
+@if (tour.index() !== null) {
+  @let i = tour.index()!;
+  @let step = tour.steps[i];
+  @let last = i === tour.steps.length - 1;
+  <div class="block" [class.dim]="!spot()"></div>
+  @if (spot(); as box) {
+    <div class="spot" [style.top.px]="box.top" [style.left.px]="box.left"
+         [style.width.px]="box.width" [style.height.px]="box.height"></div>
+  }
+  <div class="card" role="dialog" aria-labelledby="tour-title" [style.top.px]="card().top" [style.left.px]="card().left">
+    <button type="button" class="close" aria-label="Cerrar visita guiada" (click)="tour.finish()">×</button>
+    <p class="caption">{{ i + 1 }} / {{ tour.steps.length }}</p>
+    <h3 id="tour-title">{{ step.title }}</h3>
+    <p>{{ step.text }}</p>
+    <div class="actions">
+      @if (i > 0) { <button type="button" (click)="tour.go(i - 1)">Atrás</button> }
+      @if (!last) { <button type="button" (click)="tour.finish()">Omitir</button> }
+      <button type="button" class="primary next" (click)="last ? tour.finish() : tour.go(i + 1)">{{ last ? 'Entendido' : 'Siguiente' }}</button>
+    </div>
+  </div>
+}

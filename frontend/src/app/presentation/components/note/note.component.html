@@ -1,0 +1,23 @@
+<!-- Pestaña de lectura multimodal de la nota de pedido. -->
+<h2>Agente multimodal – nota de pedido</h2>
+@if (note.sampleUrl()) {
+  <figure>
+    <img [src]="note.sampleUrl()" alt="Nota de pedido de ejemplo">
+    <figcaption class="caption">Imagen original entregada por el semillero</figcaption>
+  </figure>
+}
+<div data-tour="upload">
+  <label for="note-file">Cargar nota de pedido PNG/JPG</label>
+  <input #input id="note-file" type="file" accept=".png,.jpg,.jpeg" (change)="file.set(input.files?.[0])">
+</div>
+<p><button type="button" [disabled]="note.busy()" (click)="note.analyze(file())">Analizar nota con Gemini Vision</button></p>
+@if (note.busy()) { <p class="alert info">Analizando la nota con Gemini Vision…</p> }
+@if (note.error()) { <p class="alert error">{{ note.error() }}</p> }
+@if (note.result(); as result) {
+  <pre>{{ result | json }}</pre>
+  @if (result.valida) {
+    <p class="alert success">Nota aceptada: contiene mercado y cantidad.</p>
+  } @else {
+    <p class="alert error">{{ result.motivo_rechazo || 'Nota incompleta' }}</p>
+  }
+}

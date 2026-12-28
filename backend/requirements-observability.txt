@@ -1,0 +1,4 @@
+# Opcional y solo para desarrollo local (no cabe en Render Free).
+-r requirements.txt
+arize-phoenix>=12
+openinference-instrumentation-langchain==0.1.94

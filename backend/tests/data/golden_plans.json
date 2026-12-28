@@ -1,0 +1,261 @@
+[
+ {
+  "advertencias": [
+   "PLACA RESTRINGIDA HOY (LA-01 = PBA-1234, termina en 4): no puede circular en zonas A/B entre 06:00-09:30 y 16:00-20:00. Verificar que ninguna llegada caiga en ese horario.",
+   "EL PLAN NO ES FACTIBLE con LA-01: Viaje 1: cadena de frio: 918 min > 240; Viaje 1: jornada acumulada: 918 min > 480",
+   "Urgentes entregados despues de las 08:00: San Roque"
+  ],
+  "camiones": [
+   {
+    "advertencias": [
+     "PLACA RESTRINGIDA HOY (LA-01 = PBA-1234, termina en 4): no puede circular en zonas A/B entre 06:00-09:30 y 16:00-20:00. Verificar que ninguna llegada caiga en ese horario.",
+     "EL PLAN NO ES FACTIBLE con LA-01: Viaje 1: cadena de frio: 918 min > 240; Viaje 1: jornada acumulada: 918 min > 480",
+     "Urgentes entregados despues de las 08:00: San Roque"
+    ],
+    "alternativas": [
+     {
+      "camion": "LA-02",
+      "costo_usd": 28.27,
+      "minutos": 61.8,
+      "numero_viajes": 1,
+      "placa": "PBC-5671"
+     },
+     {
+      "camion": "LA-03",
+      "costo_usd": 28.27,
+      "minutos": 61.8,
+      "numero_viajes": 1,
+      "placa": "PBD-9088"
+     }
+    ],
+    "camion": "LA-01",
+    "capacidad_por_viaje": 200,
+    "costo_total_usd": 121.0,
+    "demanda_total": 80,
+    "factible": false,
+    "metodo_optimizacion": "exhaustivo (repartos x orden de viajes x permutaciones)",
+    "numero_viajes": 1,
+    "placa": "PBA-1234",
+    "total_km": 11.27,
+    "total_minutos": 917.8,
+    "viajes": [
+     {
+      "cajas_totales": 80,
+      "capacidad": 200,
+      "comparacion": null,
+      "costo_usd": 121.0,
+      "espera_minutos": 856.0,
+      "factible": false,
+      "fin_estimado": "20:32",
+      "incumplimientos": [
+       "cadena de frio: 918 min > 240",
+       "jornada acumulada: 918 min > 480"
+      ],
+      "inicio": "05:15",
+      "km": 11.27,
+      "llegadas_estimadas": [
+       {
+        "espera_minutos": 856,
+        "hora": "20:00",
+        "mercado": "San Roque"
+       }
+      ],
+      "mercados": [
+       {
+        "cajas": 80,
+        "mercado": "San Roque"
+       }
+      ],
+      "minutos": 917.8,
+      "viaje": 1
+     }
+    ]
+   },
+   {
+    "advertencias": [],
+    "alternativas": [],
+    "camion": "LA-02",
+    "capacidad_por_viaje": 200,
+    "costo_total_usd": 30.82,
+    "demanda_total": 120,
+    "factible": true,
+    "metodo_optimizacion": "exhaustivo (repartos x orden de viajes x permutaciones)",
+    "numero_viajes": 1,
+    "placa": "PBC-5671",
+    "total_km": 13.1,
+    "total_minutos": 71.0,
+    "viajes": [
+     {
+      "cajas_totales": 120,
+      "capacidad": 200,
+      "comparacion": null,
+      "costo_usd": 30.82,
+      "espera_minutos": 0.0,
+      "factible": true,
+      "fin_estimado": "06:25",
+      "incumplimientos": [],
+      "inicio": "05:15",
+      "km": 13.1,
+      "llegadas_estimadas": [
+       {
+        "espera_minutos": 0,
+        "hora": "05:47",
+        "mercado": "Central"
+       }
+      ],
+      "mercados": [
+       {
+        "cajas": 120,
+        "mercado": "Central"
+       }
+      ],
+      "minutos": 71.0,
+      "viaje": 1
+     }
+    ]
+   },
+   {
+    "advertencias": [],
+    "alternativas": [],
+    "camion": "LA-03",
+    "capacidad_por_viaje": 120,
+    "costo_total_usd": 41.8,
+    "demanda_total": 90,
+    "factible": true,
+    "metodo_optimizacion": "exhaustivo (repartos x orden de viajes x permutaciones)",
+    "numero_viajes": 1,
+    "placa": "PBD-9088",
+    "total_km": 24.62,
+    "total_minutos": 81.9,
+    "viajes": [
+     {
+      "cajas_totales": 90,
+      "capacidad": 120,
+      "comparacion": null,
+      "costo_usd": 41.8,
+      "espera_minutos": 0.0,
+      "factible": true,
+      "fin_estimado": "06:36",
+      "incumplimientos": [],
+      "inicio": "05:15",
+      "km": 24.62,
+      "llegadas_estimadas": [
+       {
+        "espera_minutos": 0,
+        "hora": "05:51",
+        "mercado": "Iñaquito"
+       }
+      ],
+      "mercados": [
+       {
+        "cajas": 90,
+        "mercado": "Iñaquito"
+       }
+      ],
+      "minutos": 81.9,
+      "viaje": 1
+     }
+    ]
+   }
+  ],
+  "costo_total_usd": 193.62,
+  "total_km": 48.99,
+  "total_minutos": 1070.7
+ },
+ {
+  "advertencias": [],
+  "camiones": [
+   {
+    "advertencias": [],
+    "alternativas": [],
+    "camion": "LA-02",
+    "capacidad_por_viaje": 200,
+    "costo_total_usd": 82.0,
+    "demanda_total": 350,
+    "factible": true,
+    "metodo_optimizacion": "exhaustivo (repartos x orden de viajes x permutaciones)",
+    "numero_viajes": 2,
+    "placa": "PBC-5671",
+    "total_km": 40.06,
+    "total_minutos": 221.1,
+    "viajes": [
+     {
+      "cajas_totales": 150,
+      "capacidad": 200,
+      "comparacion": null,
+      "costo_usd": 45.83,
+      "espera_minutos": 0.0,
+      "factible": true,
+      "fin_estimado": "07:11",
+      "incumplimientos": [],
+      "inicio": "05:15",
+      "km": 24.91,
+      "llegadas_estimadas": [
+       {
+        "espera_minutos": 0,
+        "hora": "05:51",
+        "mercado": "Iñaquito"
+       },
+       {
+        "espera_minutos": 0,
+        "hora": "06:36",
+        "mercado": "Santa Clara"
+       }
+      ],
+      "mercados": [
+       {
+        "cajas": 90,
+        "mercado": "Iñaquito"
+       },
+       {
+        "cajas": 60,
+        "mercado": "Santa Clara"
+       }
+      ],
+      "minutos": 116.8,
+      "viaje": 1
+     },
+     {
+      "cajas_totales": 200,
+      "capacidad": 200,
+      "comparacion": null,
+      "costo_usd": 36.17,
+      "espera_minutos": 0.0,
+      "factible": true,
+      "fin_estimado": "08:56",
+      "incumplimientos": [],
+      "inicio": "07:11",
+      "km": 15.15,
+      "llegadas_estimadas": [
+       {
+        "espera_minutos": 0,
+        "hora": "07:41",
+        "mercado": "San Roque"
+       },
+       {
+        "espera_minutos": 0,
+        "hora": "08:17",
+        "mercado": "Central"
+       }
+      ],
+      "mercados": [
+       {
+        "cajas": 80,
+        "mercado": "San Roque"
+       },
+       {
+        "cajas": 120,
+        "mercado": "Central"
+       }
+      ],
+      "minutos": 104.3,
+      "viaje": 2
+     }
+    ]
+   }
+  ],
+  "costo_total_usd": 82.0,
+  "total_km": 40.06,
+  "total_minutos": 221.1
+ }
+]

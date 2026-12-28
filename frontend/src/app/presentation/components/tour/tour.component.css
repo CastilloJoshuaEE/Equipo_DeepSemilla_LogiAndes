@@ -1,0 +1,8 @@
+/* Estilos de: Visita guiada: fondo oscuro, resaltado y tarjeta de pasos. */
+.block { position: fixed; inset: 0; z-index: 90; }
+.block.dim { background: rgba(10, 21, 81, .56); }
+.spot { position: fixed; z-index: 91; pointer-events: none; border-radius: 10px; outline: 3px solid var(--violet); box-shadow: 0 0 0 9999px rgba(10, 21, 81, .56); }
+.card { position: fixed; z-index: 92; width: 340px; max-width: calc(100vw - 24px); background: #fff; border-radius: 14px; padding: 1rem 1.2rem; box-shadow: 0 12px 40px rgba(10, 21, 81, .35); }
+.close { position: absolute; top: 8px; right: 8px; border: 0; }
+.actions { display: flex; gap: .4rem; }
+.next { margin-left: auto; }

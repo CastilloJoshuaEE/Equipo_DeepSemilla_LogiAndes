@@ -1,0 +1,19 @@
+/* Estilos globales compartidos por todos los componentes. */
+:root { --navy: #0a1551; --violet: #7c3aed; --line: #d9dbe9; --soft: #f4f4fb; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: "Source Sans 3", system-ui, sans-serif; color: var(--navy); background: #fff; line-height: 1.5; }
+h1, h2, h3 { line-height: 1.25; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: .45rem .9rem; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--violet); }
+button:disabled { opacity: .5; cursor: default; }
+button.primary { background: var(--violet); border-color: var(--violet); color: #fff; }
+:focus-visible { outline: 3px solid var(--violet); outline-offset: 2px; }
+input:not([type=checkbox]):not([type=file]), select, textarea { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: .45rem .6rem; }
+label { display: block; font-weight: 600; margin: .6rem 0 .2rem; }
+.alert { border-radius: 8px; padding: .7rem 1rem; margin: .6rem 0; white-space: pre-line; }
+.info { background: #eaf1ff; } .warning { background: #fff5d6; } .error { background: #fde8e8; } .success { background: #e3f6e8; }
+.caption { color: #555d85; font-size: .9rem; }
+pre { background: var(--soft); border-radius: 8px; padding: .8rem; overflow: auto; white-space: pre-wrap; word-break: break-word; }
+table { border-collapse: collapse; width: 100%; } th, td { border: 1px solid var(--line); padding: .35rem .5rem; text-align: left; vertical-align: top; }
+.scroll { overflow-x: auto; }

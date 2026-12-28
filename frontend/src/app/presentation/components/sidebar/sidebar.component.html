@@ -1,0 +1,69 @@
+<!-- Panel lateral de configuración, flota y observabilidad. -->
+<h2>Configuración</h2>
+<label for="access-key">Clave de acceso (si el servidor la exige)</label>
+
+<div class="password-field">
+  <input id="access-key"
+         [type]="showKey() ? 'text' : 'password'"
+         autocomplete="off"
+         [value]="session.accessKey()"
+         (input)="session.accessKey.set($any($event.target).value)">
+  <button type="button"
+          class="toggle-visibility"
+          (click)="toggleKey()"
+          [attr.aria-label]="showKey() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+          [attr.aria-pressed]="showKey()"
+          [title]="showKey() ? 'Ocultar contraseña' : 'Mostrar contraseña'">
+    @if (showKey()) {
+      <!-- Icono: ojo tachado (ocultar) -->
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-5 0-9.27-3.11-11-7.5a11.77 11.77 0 0 1 3.06-4.19"/>
+        <path d="M9.9 4.24A10.94 10.94 0 0 1 12 4c5 0 9.27 3.11 11 7.5a11.79 11.79 0 0 1-1.67 2.68"/>
+        <path d="M1 1l22 22"/>
+        <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/>
+      </svg>
+    } @else {
+      <!-- Icono: ojo abierto (mostrar) -->
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/>
+        <circle cx="12" cy="12" r="3"/>
+      </svg>
+    }
+  </button>
+</div>
+
+<button type="button" data-tour="build" [disabled]="knowledge.state().kind === 'info'" (click)="knowledge.build()">
+  Construir / verificar bases vectoriales
+</button>
+@if (knowledge.state(); as state) {
+  @if (state.kind !== 'idle') {
+    <p class="alert {{ state.kind }}" [attr.data-tour]="state.kind === 'success' ? 'ready' : null">{{ state.text }}</p>
+  }
+}
+<button type="button" (click)="tour.go(0)">Ver visita guiada</button>
+
+<details data-tour="demo">
+  <summary>Escenario de demostración</summary>
+  <p class="caption">Copia este mensaje y pégalo en la pestaña Asistente:</p>
+  <pre>{{ demo }}</pre>
+  <button type="button" (click)="copy()">{{ copied() ? 'Copiado' : 'Copiar' }}</button>
+</details>
+
+<hr>
+<h3>Flota</h3>
+@for (vehicle of settings.settings()?.vehiculos ?? {} | keyvalue; track vehicle.key) {
+  <p>{{ vehicle.key }}: {{ vehicle.value.capacidad }} cajas – placa {{ vehicle.value.placa }}</p>
+}
+<button type="button" (click)="restart()">Reiniciar app</button>
+
+<h2>Observabilidad y evaluación</h2>
+<button type="button" (click)="observability.refresh()">Volver a comprobar Phoenix</button>
+@if (observability.state(); as phoenix) {
+  @if (phoenix.phoenix_url) {
+    <p><a [href]="phoenix.phoenix_url" target="_blank" rel="noopener">Abrir observabilidad Phoenix</a></p>
+  } @else {
+    <p class="caption">Phoenix no está activo. {{ phoenix.motivo }} La app funciona igual sin él.</p>
+  }
+}

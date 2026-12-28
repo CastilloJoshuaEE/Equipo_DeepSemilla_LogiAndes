@@ -1,0 +1,3 @@
+/* Estilos de: Mapa del despacho y descarga de la versión sin OpenStreetMap. */
+:host { display: block; margin: .8rem 0; }
+iframe { width: 100%; border: 1px solid var(--line); border-radius: 8px; }

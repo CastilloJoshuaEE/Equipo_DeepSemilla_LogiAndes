@@ -1,0 +1,54 @@
+<!-- Pestaña de planificación directa. -->
+<h2>Planificación de despachos</h2>
+<p>La selección de mercados se realiza por nombre oficial y coordenadas de las fichas vectoriales.</p>
+<p class="caption">El mapa en pantalla usa teselas de OpenStreetMap. El mapa que se descarga usa el grafo vial local (sin teselas) para funcionar sin internet y evitar el bloqueo HTTP 403 del servidor de teselas. La numeración de paradas es la misma que usa el agente: identificador de camión + posición (ej. 01-1, 02-1, 03-1).</p>
+
+@if (settings.settings(); as config) {
+  <fieldset data-tour="markets">
+    <legend>Mercados</legend>
+    @for (market of config.mercados; track market.Nombre) {
+      <label class="option">
+        <input type="checkbox" [checked]="selected().includes(market.Nombre)" (change)="toggle(market.Nombre)">
+        {{ market.Nombre }}
+      </label>
+    }
+  </fieldset>
+  <p class="caption">Orden de las cantidades: {{ selected().join(', ') || 'ninguno' }}</p>
+
+  <label for="boxes">Cajas por mercado (separadas por coma)</label>
+  <input id="boxes" [value]="boxes()" (input)="boxes.set($any($event.target).value)">
+  <label for="urgent">Mercados urgentes (separados por coma)</label>
+  <input id="urgent" [value]="urgent()" (input)="urgent.set($any($event.target).value)">
+
+  <div class="row">
+    <div>
+      <label for="truck">Camión</label>
+      <select id="truck" (change)="vehicle.set($any($event.target).value)">
+        @for (truck of config.vehiculos | keyvalue; track truck.key) {
+          <option [value]="truck.key" [selected]="truck.key === vehicle()">{{ truck.key }}</option>
+        }
+      </select>
+    </div>
+    <div>
+      <label for="date">Fecha de salida</label>
+      <input id="date" type="date" [value]="date()" (input)="date.set($any($event.target).value)">
+    </div>
+    <div>
+      <label for="hour">Hora de salida</label>
+      <input id="hour" type="time" [value]="hour()" (input)="hour.set($any($event.target).value)">
+    </div>
+  </div>
+  <p><button type="button" class="primary" data-tour="plan" [disabled]="planning.busy()" (click)="calculate()">Calcular CVRP y generar mapa</button></p>
+} @else {
+  <p class="alert info">Esperando la configuración del backend.</p>
+}
+
+@if (planning.busy()) {
+  <p class="alert info">Calculando distancias con Dijkstra, optimizando el orden de visita (vecino más cercano + 2-opt) y generando el mapa…</p>
+}
+@if (planning.error()) { <p class="alert error">{{ planning.error() }}</p> }
+@for (warning of planning.warnings(); track $index) { <p class="alert warning">{{ warning }}</p> }
+@if (planning.result(); as result) {
+  <pre>{{ result | json }}</pre>
+  <app-map-view [maps]="planning.documents()" [height]="650" />
+}

@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: logiandes-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt && python scripts/build_assets.py
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.3"
+      - key: MALLOC_ARENA_MAX
+        value: "2"
+      - key: GOOGLE_API_KEY
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: APP_ACCESS_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false
